@@ -1,0 +1,229 @@
+{
+  "meta": {
+    "game": "海的意志",
+    "version": "0.1.0",
+    "stage": "第一海域 · 被污染的地球之海",
+    "updatedAt": "2026-12-13",
+    "note": "所有数值为 1 级基础值；实战值 = 基础值 × λ(等级)，λ(L) = 1 + growth.slope × (L-1)"
+  },
+
+  "global": {
+    "level": {
+      "maxLevel": 300,
+      "bossSpawnLevel": 300,
+      "apexUnlockLevel": 100
+    },
+    "growth": {
+      "slope": 0.03,
+      "note": "每级属性增幅；L1=1.00, L100=3.97, L200=6.97, L300=9.97"
+    },
+    "combat": {
+      "defenseK": 120,
+      "minDamage": 1,
+      "critCoef": 1.5,
+      "damageFormula": "ATK*skillCoef*(1 - DEF/(DEF+defenseK))",
+      "backCoreMultiplier": 1.5
+    },
+    "exp": {
+      "activeCurve": "B",
+      "killExpFactor": 20,
+      "rarityCoef": { "base": 1.0, "common": 1.0, "elite": 1.5, "apex": 3.0, "boss": 0 },
+      "curveA": {
+        "note": "原始需求直译，满级累计 265,559,900 经验，单局不可达，仅保留对照",
+        "tiers": [
+          { "from": 1, "to": 99, "base": 100, "formula": "flat" },
+          { "from": 100, "to": 199, "base": 1000, "formula": "base_x_nextLevel" },
+          { "from": 200, "to": 299, "base": 10000, "formula": "base_x_nextLevel" }
+        ]
+      },
+      "curveB": {
+        "note": "推荐实现，满级累计约 3,856,655 经验",
+        "tiers": [
+          { "from": 1, "to": 99, "base": 100, "stepGrow": 0.05, "formula": "base_x_(1+stepGrow*indexInTier)" },
+          { "from": 100, "to": 199, "base": 1000, "stepGrow": 0.05, "formula": "base_x_(1+stepGrow*indexInTier)" },
+          { "from": 200, "to": 299, "base": 10000, "stepGrow": 0.05, "formula": "base_x_(1+stepGrow*indexInTier)" }
+        ]
+      }
+    },
+    "form": {
+      "note": "形态只改缩放与表现，不新增美术资源；同时降低同屏上限以控内存",
+      "stages": [
+        { "name": "幼体", "minLevel": 1,  "maxLevel": 49,  "playerScale": 1.00, "stretchX": 1.00, "stretchY": 1.00, "envScale": 1.00, "maxAlive": 32, "fx": [] },
+        { "name": "成体", "minLevel": 50, "maxLevel": 99,  "playerScale": 1.15, "stretchX": 1.10, "stretchY": 1.04, "envScale": 0.85, "maxAlive": 24, "fx": ["scaleHighlight"] },
+        { "name": "大型", "minLevel": 100, "maxLevel": 199, "playerScale": 1.30, "stretchX": 1.18, "stretchY": 1.08, "envScale": 0.75, "maxAlive": 20, "fx": ["wakeTrail", "outline"] },
+        { "name": "巨型", "minLevel": 200, "maxLevel": 299, "playerScale": 1.50, "stretchX": 1.26, "stretchY": 1.10, "envScale": 0.70, "maxAlive": 16, "fx": ["wakeTrail", "outline", "particles"] },
+        { "name": "巅峰", "minLevel": 300, "maxLevel": 300, "playerScale": 1.70, "stretchX": 1.34, "stretchY": 1.12, "envScale": 0.65, "maxAlive": 14, "fx": ["wakeTrail", "outline", "particles", "goldGlow"] }
+      ]
+    }
+  },
+
+  "skills": [
+    { "id": "SK_BITE",       "name": "撕咬",     "type": "damage", "coef": 1.0, "cooldown": 0.6, "range": 90,  "ignoreDefPct": 0, "desc": "通用普攻，扇形 90 度自动索敌" },
+    { "id": "SK_FIN_SLASH",  "name": "鳍刃横扫", "type": "damage", "coef": 0.9, "cooldown": 0.7, "range": 110, "ignoreDefPct": 0, "arc": 120, "desc": "新月鱼普攻，120 度扇形范围伤害" },
+    { "id": "SK_ROCK_RAM",   "name": "岩石撞击", "type": "damage", "coef": 1.1, "cooldown": 0.9, "range": 80,  "ignoreDefPct": 0, "desc": "石头鱼普攻，附带轻微击退" },
+    { "id": "SK_PUNCH_2",    "name": "双段拳击", "type": "damage", "coef": 0.65, "cooldown": 0.55, "range": 85, "hits": 2, "ignoreDefPct": 0, "desc": "螳螂虾普攻，两段判定" },
+    { "id": "SK_ARMOR_BREAK","name": "破甲重拳", "type": "buff",   "coef": 0.8, "cooldown": 8, "range": 85,  "status": { "type": "armorBreak", "defReduce": 0.3, "duration": 3 }, "desc": "螳螂虾技能，目标防御 -30% 持续 3 秒" },
+    { "id": "SK_LURE_FLASH", "name": "诱饵闪光", "type": "buff",   "coef": 0,   "cooldown": 12, "range": 260, "status": { "type": "stun", "duration": 1.5 }, "desc": "灯笼鱼技能，范围内敌鱼停滞 1.5 秒" },
+    { "id": "SK_TENTACLE",   "name": "触手缠绕", "type": "damage", "coef": 0.5, "cooldown": 0.8, "range": 120, "hits": 3, "status": { "type": "slow", "value": 0.5, "duration": 2 }, "ignoreDefPct": 0, "desc": "八爪鱼普攻，三段连击并减速 50%" },
+    { "id": "SK_INK",        "name": "喷墨",     "type": "buff",   "coef": 0,   "cooldown": 14, "range": 200, "status": { "type": "blind", "duration": 2 }, "desc": "八爪鱼技能，烟幕使敌方视野缩小 2 秒" },
+    { "id": "SK_SHOCK",      "name": "放电",     "type": "damage", "coef": 0.4, "cooldown": 6,  "range": 150, "hits": 3, "extra": { "flat": 10, "scale": "lambda", "ignoreDef": true }, "status": { "type": "paralyze", "duration": 2 }, "desc": "电鳐专属：麻痹 2 秒 + 额外 10×λ 伤害（无视防御），可同时命中 3 目标" },
+    { "id": "SK_VENOM",      "name": "毒牙",     "type": "damage", "coef": 0.8, "cooldown": 0.9, "range": 85,  "ignoreDefPct": 0, "status": { "type": "poison", "dotBase": 8, "scale": "lambda", "duration": 10, "refresh": true }, "desc": "海蛇专属：中毒 10 秒每秒 8×λ，再次命中刷新时长（不叠加）" },
+    { "id": "SK_CHARGE",     "name": "冲撞",     "type": "damage", "coef": 1.6, "cooldown": 6,  "range": 220, "ignoreDefPct": 0, "status": { "type": "knockback", "value": 120, "duration": 0.4 }, "desc": "大白鲨技能，冲刺撞击 1.6 倍伤害并击退" },
+    { "id": "SK_SWALLOW",    "name": "鲸吞",     "type": "damage", "coef": 3.0, "cooldown": 1.2, "range": 150, "condition": "targetSizeRatio<0.5", "lifesteal": 0.15, "ignoreDefPct": 100, "desc": "蓝鲸专属：吞噬体型小于自身 50% 的目标，吸血 15%" },
+    { "id": "SK_SWORD_SLASH","name": "长剑挥砍", "type": "damage", "coef": 1.4, "cooldown": 0.85, "range": 190, "shape": "line", "ignoreDefPct": 0, "desc": "金枪鱼专属攻击方式（非撕咬），直线伤害，可斩断浮冰" },
+    { "id": "SK_CRAB_PINCH", "name": "双钳夹击", "type": "damage", "coef": 0.9, "cooldown": 0.7, "range": 95,  "hits": 2, "ignoreDefPct": 0, "status": { "type": "armorBreak", "defReduce": 0.3, "duration": 3 }, "desc": "帝王蟹，命中破甲；正面受击减伤 20%" },
+    { "id": "SK_WHIP",       "name": "触手鞭击", "type": "damage", "coef": 1.0, "cooldown": 0.9, "range": 285, "ignoreDefPct": 0, "desc": "大王乌贼，长距离攻击，可隔岩体命中" },
+    { "id": "SK_SONAR",      "name": "声呐冲击", "type": "damage", "coef": 1.2, "cooldown": 7,  "range": 260, "shape": "cone", "ignoreDefPct": 0, "bonusVsParalyzed": 0.5, "desc": "抹香鲸，锥形范围伤害，对被麻痹目标 +50%" },
+    { "id": "SK_STAB",       "name": "长吻突刺", "type": "damage", "coef": 1.1, "cooldown": 0.75, "range": 160, "shape": "line", "ignoreDefPct": 40, "desc": "剑鱼，穿刺无视 40% 防御，冲刺距离 +30%" },
+    { "id": "SK_GUARD",      "name": "防御姿态", "type": "buff",   "coef": 0,   "cooldown": 10, "range": 0,   "status": { "type": "damageReduce", "value": 0.5, "duration": 2 }, "desc": "海马，2 秒减伤 50%，期间不可攻击" },
+    { "id": "SK_CONCH_WAVE", "name": "音波",     "type": "buff",   "coef": 0.4, "cooldown": 9,  "range": 240, "ignoreDefPct": 0, "status": { "type": "slow", "value": 0.4, "duration": 3 }, "desc": "海螺，范围内敌鱼减速 40%；常驻硬壳减伤 25%" },
+    { "id": "SK_HUNT",       "name": "群猎撕咬", "type": "damage", "coef": 1.0, "cooldown": 0.6, "range": 95,  "ignoreDefPct": 0, "executeBonus": 0.3, "desc": "虎鲸，对生命低于 30% 目标伤害 +30%，击杀后 2 秒攻速 +20%" },
+    { "id": "SK_SHELL_GUARD","name": "甲壳格挡", "type": "buff",   "coef": 0,   "cooldown": 8,  "range": 0,   "status": { "type": "invincible", "duration": 1, "facingOnly": true }, "desc": "玳瑁海龟，正面 1 秒免疫伤害" },
+    { "id": "SK_MEGA_BITE",  "name": "巨型咬合", "type": "damage", "coef": 1.3, "cooldown": 0.9, "range": 110, "ignoreDefPct": 0, "status": { "type": "stun", "duration": 0.5 }, "desc": "巨齿鲨，单次最高普攻，附带 0.5 秒硬直" },
+    { "id": "SK_HEAD_RAM",   "name": "头甲撞击", "type": "damage", "coef": 1.2, "cooldown": 1.0, "range": 100, "ignoreDefPct": 0, "immuneKnockback": true, "desc": "邓氏鱼，冲撞免疫击退，撞墙产生范围震荡" },
+    { "id": "SK_DEATH_ROLL", "name": "死亡翻滚", "type": "damage", "coef": 0.45,"cooldown": 1.2, "range": 110, "hits": 4, "ignoreDefPct": 0, "desc": "沧龙，旋转撕咬 1.2 秒，多段判定" },
+    { "id": "SK_SHELL_RAM",  "name": "螺旋壳撞击","type": "damage","coef": 1.1, "cooldown": 0.95,"range": 105, "ignoreDefPct": 0, "status": { "type": "damageReduce", "value": 0.3, "duration": 0, "sideBack": true }, "desc": "房角石，多段触手攻击；侧后方减伤 30%" },
+    { "id": "SK_TAIL_STING", "name": "尾刺",     "type": "damage", "coef": 0.9, "cooldown": 1.1, "range": 130, "ignoreDefPct": 0, "status": { "type": "poisonParalyze", "dotBase": 8, "scale": "lambda", "poisonDuration": 10, "paralyzeDuration": 1.2 }, "desc": "板足鲎，唯一双控：中毒 + 麻痹" },
+    { "id": "SK_ECHO",       "name": "回声定位", "type": "buff",   "coef": 0.8, "cooldown": 10, "range": 300, "ignoreDefPct": 0, "status": { "type": "mark", "duration": 5, "bonusDamage": 0.15 }, "desc": "史前齿鲸，标记目标 5 秒并 +15% 伤害" },
+    { "id": "SK_CONSTRICT",  "name": "绞杀缠绕", "type": "damage", "coef": 0.7, "cooldown": 1.4, "range": 115, "ignoreDefPct": 0, "status": { "type": "root", "duration": 1.5, "dotPerSec": 0.4 }, "desc": "泰坦巨蟒，缠绕期间持续伤害并禁止移动 1.5 秒" }
+  ],
+
+  "fish": [
+    { "id": "F01", "name": "新月鱼",   "tier": "base",   "unlockKills": 0,     "atk": 100, "hp": 230,  "def": 8,  "atkSpeed": 1.5, "skillId": "SK_FIN_SLASH",  "role": "均衡",     "desc": "身如月牙，鱼鳍为刃；扇形范围伤害，新手首选" },
+    { "id": "F02", "name": "石头鱼",   "tier": "base",   "unlockKills": 0,     "atk": 84,  "hp": 540,  "def": 15, "atkSpeed": 1.2, "skillId": "SK_ROCK_RAM",   "role": "坦克",     "desc": "外形臃肿如石，静止 2 秒后进入伪装；敌鱼不索敌" },
+    { "id": "F03", "name": "螳螂虾",   "tier": "base",   "unlockKills": 0,     "atk": 137, "hp": 230,  "def": 9,  "atkSpeed": 1.8, "skillId": "SK_PUNCH_2",    "role": "爆发",     "desc": "高攻低血，破甲重拳可削防" },
+
+    { "id": "F04", "name": "灯笼鱼",   "tier": "common", "unlockKills": 100,   "atk": 123, "hp": 400,  "def": 5,  "atkSpeed": 1.4, "skillId": "SK_LURE_FLASH", "role": "控制",     "desc": "诱饵闪光使周围敌鱼停滞 1.5 秒" },
+    { "id": "F05", "name": "八爪鱼",   "tier": "common", "unlockKills": 100,   "atk": 54,  "hp": 304,  "def": 2,  "atkSpeed": 1.6, "skillId": "SK_TENTACLE",   "role": "牵制",     "desc": "三段连击 + 减速，喷墨遮断敌方视野" },
+    { "id": "F06", "name": "电鳐",     "tier": "common", "unlockKills": 100,   "atk": 30,  "hp": 400,  "def": 1,  "atkSpeed": 1.1, "skillId": "SK_SHOCK",      "role": "控制",     "desc": "电流：麻痹 2 秒 + 额外 10×λ 伤害" },
+    { "id": "F07", "name": "海蛇",     "tier": "common", "unlockKills": 100,   "atk": 28,  "hp": 342,  "def": 1,  "atkSpeed": 1.3, "skillId": "SK_VENOM",      "role": "持续伤害", "desc": "中毒 10 秒，每秒 8×λ，命中刷新时长" },
+    { "id": "F08", "name": "大白鲨",   "tier": "common", "unlockKills": 100,   "atk": 135, "hp": 584,  "def": 3,  "atkSpeed": 1.5, "skillId": "SK_CHARGE",     "role": "突进",     "desc": "冲刺撞击 1.6 倍伤害并击退" },
+    { "id": "F09", "name": "蓝鲸",     "tier": "common", "unlockKills": 100,   "atk": 80,  "hp": 1150, "def": 20, "atkSpeed": 0.8, "skillId": "SK_SWALLOW",    "role": "坦克",     "desc": "鲸吞小鱼并吸血；唯一可硬扛一次粒子吐息" },
+    { "id": "F10", "name": "金枪鱼",   "tier": "common", "unlockKills": 100,   "atk": 100, "hp": 430,  "def": 2,  "atkSpeed": 1.5, "skillId": "SK_SWORD_SLASH","role": "直线输出", "desc": "不以撕咬攻击，用长吻长剑挥砍" },
+    { "id": "F11", "name": "帝王蟹",   "tier": "common", "unlockKills": 100,   "atk": 100, "hp": 387,  "def": 10, "atkSpeed": 1.3, "skillId": "SK_CRAB_PINCH", "role": "破甲",     "desc": "双钳夹击破甲 30%；正面受击减伤 20%" },
+    { "id": "F12", "name": "大王乌贼", "tier": "common", "unlockKills": 100,   "atk": 90,  "hp": 300,  "def": 3,  "atkSpeed": 1.4, "skillId": "SK_WHIP",       "role": "远程",     "desc": "1.5 倍普攻射程，可隔岩体攻击" },
+    { "id": "F13", "name": "抹香鲸",   "tier": "common", "unlockKills": 100,   "atk": 128, "hp": 897,  "def": 17, "atkSpeed": 1.2, "skillId": "SK_SONAR",      "role": "范围",     "desc": "锥形声呐，对被麻痹目标 +50%" },
+    { "id": "F14", "name": "剑鱼",     "tier": "common", "unlockKills": 100,   "atk": 132, "hp": 573,  "def": 8,  "atkSpeed": 1.6, "skillId": "SK_STAB",       "role": "破防",     "desc": "占位命名（原文无名）；穿刺无视 40% 防御", "placeholder": true },
+    { "id": "F15", "name": "海马",     "tier": "common", "unlockKills": 100,   "atk": 58,  "hp": 437,  "def": 2,  "atkSpeed": 1.1, "skillId": "SK_GUARD",      "role": "生存",     "desc": "占位命名（原文无名）；防御姿态减伤 50%", "placeholder": true },
+    { "id": "F16", "name": "海螺",     "tier": "common", "unlockKills": 100,   "atk": 57,  "hp": 243,  "def": 13, "atkSpeed": 1.0, "skillId": "SK_CONCH_WAVE", "role": "辅助",     "desc": "硬壳减伤 25%，音波减速 40%" },
+    { "id": "F17", "name": "虎鲸",     "tier": "common", "unlockKills": 100,   "atk": 140, "hp": 774,  "def": 3,  "atkSpeed": 1.5, "skillId": "SK_HUNT",       "role": "收割",     "desc": "残血目标 +30% 伤害，击杀后攻速提升" },
+    { "id": "F18", "name": "玳瑁海龟", "tier": "common", "unlockKills": 100,   "atk": 98,  "hp": 570,  "def": 15, "atkSpeed": 1.1, "skillId": "SK_SHELL_GUARD","role": "格挡",     "desc": "正面 1 秒免疫伤害，CD 8 秒" },
+
+    { "id": "F19", "name": "巨齿鲨",   "tier": "apex",   "unlockKills": 10000, "atk": 158, "hp": 837,  "def": 5,  "atkSpeed": 1.4, "skillId": "SK_MEGA_BITE",  "role": "重击",     "desc": "单次最高普攻，附带 0.5 秒硬直" },
+    { "id": "F20", "name": "邓氏鱼",   "tier": "apex",   "unlockKills": 10000, "atk": 153, "hp": 745,  "def": 23, "atkSpeed": 1.2, "skillId": "SK_HEAD_RAM",   "role": "铁壁",     "desc": "最高防御，冲撞免疫击退" },
+    { "id": "F21", "name": "沧龙",     "tier": "apex",   "unlockKills": 10000, "atk": 157, "hp": 845,  "def": 3,  "atkSpeed": 1.5, "skillId": "SK_DEATH_ROLL", "role": "多段",     "desc": "死亡翻滚 1.2 秒，多段判定" },
+    { "id": "F22", "name": "房角石",   "tier": "apex",   "unlockKills": 10000, "atk": 137, "hp": 784,  "def": 10, "atkSpeed": 1.3, "skillId": "SK_SHELL_RAM",  "role": "均衡",     "desc": "侧后方减伤 30%；防御值原文缺失，暂定 10", "placeholder": true },
+    { "id": "F23", "name": "板足鲎",   "tier": "apex",   "unlockKills": 10000, "atk": 123, "hp": 687,  "def": 18, "atkSpeed": 1.3, "skillId": "SK_TAIL_STING", "role": "双控",     "desc": "原文名「读针海蝎」；中毒 + 麻痹双控" },
+    { "id": "F24", "name": "史前齿鲸", "tier": "apex",   "unlockKills": 10000, "atk": 100, "hp": 800,  "def": 23, "atkSpeed": 1.2, "skillId": "SK_ECHO",       "role": "标记",     "desc": "标记目标 5 秒，对其伤害 +15%" },
+    { "id": "F25", "name": "泰坦巨蟒", "tier": "apex",   "unlockKills": 10000, "atk": 123, "hp": 748,  "def": 7,  "atkSpeed": 1.4, "skillId": "SK_CONSTRICT",  "role": "控制",     "desc": "缠绕持续伤害并禁止移动 1.5 秒" }
+  ],
+
+  "boss": {
+    "id": "BOSS_NUCLEAR_BEAST",
+    "name": "核能巨兽",
+    "class": "泰坦级",
+    "level": 300,
+    "atk": 388,
+    "hp": 2324,
+    "def": 50,
+    "unlockable": false,
+    "titleReward": "深海之王",
+    "note": "普攻 300 为早期草案；血量 2000 为取整草案；防御 50，遗迹标称值 150",
+    "phases": [
+      { "id": "P1", "name": "苏醒", "hpFrom": 1.00, "hpTo": 0.70, "beam": false, "beamInterval": 0, "chargeRam": 1.2, "summonCount": 2, "summonInterval": 10 },
+      { "id": "P2", "name": "泄漏", "hpFrom": 0.70, "hpTo": 0.35, "beam": true,  "beamInterval": 8, "chargeRam": 1.2, "summonCount": 2, "summonInterval": 10 },
+      { "id": "P3", "name": "熔毁", "hpFrom": 0.35, "hpTo": 0.00, "beam": true,  "beamInterval": 5, "beamCross": true, "chargeRam": 1.0, "summonCount": 3, "summonInterval": 8 }
+    ],
+    "attack": {
+      "ramCoef": 1.0,
+      "ramWindup": 1.2,
+      "ramKnockback": 160
+    },
+    "beam": {
+      "name": "粒子吐息",
+      "baseDamage": 800,
+      "scale": "lambda",
+      "ignoreDef": true,
+      "chargeTime": 1.5,
+      "duration": 0.3,
+      "heightRatio": 2.2,
+      "lengthToScreenEdge": true,
+      "pierce": true,
+      "blockedByTerrain": false,
+      "color": "#4fc3f7"
+    },
+    "weakPoint": { "part": "backCore", "damageMultiplier": 1.5, "exposeAfterBeam": 2.0 },
+    "summon": { "fishPool": ["POLLUTED"], "levelEqualsPlayer": true, "hpRatio": 0.4 }
+  },
+
+  "relic": {
+    "inheritRate": 0.1,
+    "list": [
+      { "id": "R01", "name": "沉船数据中心", "module": "模块 A · 攻击日志", "recordValue": 338,  "attribute": "atk", "inheritValue": 33.8,  "reveals": "boss.atk" },
+      { "id": "R02", "name": "海底观测站",   "module": "模块 B · 生物档案", "recordValue": 2324, "attribute": "hp",  "inheritValue": 232.4, "reveals": "boss.hp" },
+      { "id": "R03", "name": "黑匣子残骸",   "module": "模块 C · 装甲参数", "recordValue": 150,  "attribute": "def", "inheritValue": 15,    "reveals": "boss.def" }
+    ]
+  },
+
+  "world": {
+    "designResolution": { "width": 1334, "height": 750 },
+    "mapWidthScreens": 9,
+    "regen": {
+      "caveCountMin": 2,
+      "caveCountMax": 3,
+      "crystalPerCave": 1,
+      "crystalColorWeight": { "blue": 5, "purple": 3, "gold": 2 },
+      "crystalHits": 3,
+      "crystalLevelGain": { "blue": 1, "purple": 2, "gold": 3 },
+      "crystalBubbleFloatSpeed": 28,
+      "relicCount": 3,
+      "relicFixedPositions": ["shallow", "mid", "seabed"],
+      "iceCountMin": 3,
+      "iceCountMax": 5,
+      "iceHits": 2,
+      "iceRespawnSec": [15, 25],
+      "rockCount": [40, 60],
+      "decorCount": 120,
+      "bfsConnectivityCheck": true,
+      "maxRetry": 5
+    },
+    "depthCurve": [
+      { "timeFrom": 0,  "timeTo": 180,  "maxDepth": 200,  "zone": "浅滩/珊瑚林", "fishLevel": [1, 30],    "expectPlayerLevel": [1, 40],   "spawnPerMin": [40, 60] },
+      { "timeFrom": 180,"timeTo": 480,  "maxDepth": 800,  "zone": "中层暗礁",   "fishLevel": [30, 110],  "expectPlayerLevel": [40, 120], "spawnPerMin": [30, 45] },
+      { "timeFrom": 480,"timeTo": 840,  "maxDepth": 2000, "zone": "深渊裂口",   "fishLevel": [110, 220], "expectPlayerLevel": [120, 260],"spawnPerMin": [20, 35] },
+      { "timeFrom": 840,"timeTo": 1200, "maxDepth": 3200, "zone": "海床/地底海","fishLevel": [220, 300], "expectPlayerLevel": [260, 300],"spawnPerMin": [20, 35] }
+    ],
+    "spawnPools": {
+      "shallow":  { "ids": ["F01","F02","F03","F04","F05","F15","F16"], "weights": [22,18,10,15,12,13,10] },
+      "mid":      { "ids": ["F05","F08","F10","F11","F12","F16","F17","F14"], "weights": [12,16,14,12,12,10,14,10] },
+      "deep":     { "ids": ["F08","F09","F11","F13","F14","F17","F18"], "weights": [16,10,12,14,14,16,18] },
+      "abyss":    { "ids": ["F19","F20","F21","F22","F23","F24","F25","F09"], "weights": [16,14,16,12,14,12,12,4] },
+      "cave":     { "ids": ["F08","F11","F13","F17","F12"], "weights": [22,20,20,20,18], "levelOffset": 20 }
+    },
+    "player": {
+      "baseSpeed": 260,
+      "iceSpeedRatio": 0.35,
+      "dashSpeed": 720,
+      "dashDuration": 0.25,
+      "dashInvincible": 0.30,
+      "dashCooldown": 2.0,
+      "iceDehydrateSec": 6
+    },
+    "stealth": {
+      "rayCount": 4,
+      "lostTargetResetSec": 3,
+      "alertIcon": true
+    }
+  },
+
+  "tuning": {
+    "bossHpScale": 1.0,
+    "bossBeamBlockedByTerrain": false,
+    "relicInheritRate": 0.1,
+    "maxAliveOverride": null,
+    "expKillFactor": 20,
+    "dropPoisonOnPlayerHit": true,
+    "difficulty": "normal",
+    "note": "运营期热更项；bossHpScale 实测建议 0.6，可将 Boss 战压缩到 35-50 秒"
+  }
+}

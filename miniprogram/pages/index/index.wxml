@@ -1,0 +1,162 @@
+<view class="root">
+  <canvas type="2d" id="game" class="game-canvas"></canvas>
+
+  <!-- 主菜单 -->
+  <view class="menu-layer" wx:if="{{screen === 'menu'}}">
+    <view class="menu-head">
+      <text class="game-title">海的意志</text>
+      <text class="game-sub">深海吞噬 · 人机成长局</text>
+    </view>
+    <view class="menu-card">
+      <view class="menu-row">
+        <view class="menu-stat"><text class="stat-num">{{saveView.best.level}}</text><text class="stat-label">最高等级</text></view>
+        <view class="menu-stat"><text class="stat-num">{{saveView.totalKills}}</text><text class="stat-label">累计击杀</text></view>
+        <view class="menu-stat"><text class="stat-num">{{saveView.gene}}</text><text class="stat-label">基因点</text></view>
+        <view class="menu-stat"><text class="stat-num">{{saveView.gem}}</text><text class="stat-label">宝石</text></view>
+      </view>
+      <view class="current-fish">
+        <text class="fish-label">当前鱼类</text>
+        <text class="fish-name">{{selectedFishName}}</text>
+        <text class="fish-skill">{{selectedFishSkill}}</text>
+      </view>
+      <button class="btn-main" bindtap="startGame">开始人机局 · 0 级出发</button>
+      <view class="menu-grid">
+        <button class="btn-ghost" wx:for="{{menuBtns}}" wx:key="key" data-panel="{{item.key}}" bindtap="openPanel">{{item.name}}</button>
+      </view>
+    </view>
+    <text class="menu-foot">普通人机局等级上限 200 · 每局从 0 级开始，局外养成永久保留</text>
+    <button class="menu-sound" bindtap="toggleMute">{{muted ? '♪ 音效 关' : '♪ 音效 开'}}</button>
+  </view>
+
+  <!-- 游戏 HUD -->
+  <view class="hud-layer" wx:if="{{screen === 'game'}}">
+    <view class="hud-top">
+      <view class="hud-line">
+        <text class="hud-chip">{{hud.fishName}} · Lv{{hud.level}}</text>
+        <text class="hud-chip">{{hud.zone}}</text>
+        <text class="hud-chip" wx:if="{{hud.night}}">夜晚</text>
+        <text class="hud-chip">基因 {{hud.gene}} · 宝石 {{hud.gem}}</text>
+        <button class="hud-mute" bindtap="toggleMute">{{muted ? '音 关' : '音 开'}}</button>
+        <button class="hud-small" bindtap="openPanel" data-panel="pause">暂停</button>
+      </view>
+      <view class="bar-row">
+        <text class="bar-label">血</text>
+        <view class="bar"><view class="bar-fill bar-hp" style="width:{{hud.hpPct}}%"></view></view>
+        <text class="bar-val">{{hud.hp}}/{{hud.maxHp}}</text>
+      </view>
+      <view class="bar-row">
+        <text class="bar-label">经验</text>
+        <view class="bar"><view class="bar-fill bar-exp" style="width:{{hud.expPct}}%"></view></view>
+        <text class="bar-val">{{hud.exp}}/{{hud.expNeed}}</text>
+      </view>
+      <view class="hud-info">攻击 {{hud.atk}} · 防御 {{hud.def}} · 击杀 {{hud.kills}} · 遗迹 {{hud.relics}}/3 · {{hud.time}}s · {{hud.guard ? '防御中' : (hud.guardReady ? '长按「守」可弹反' : '守 冷却中')}}</view>
+    </view>
+
+    <!-- 虚拟摇杆 -->
+    <view class="stick-zone" bindtouchstart="onStickStart" bindtouchmove="onStickMove" bindtouchend="onStickEnd" bindtouchcancel="onStickEnd">
+      <view class="stick-base">
+        <view class="stick-knob" style="transform:translate({{knob.x}}px,{{knob.y}}px)"></view>
+      </view>
+      <text class="stick-tip">拖动移动 · 贴地游可发现洞口</text>
+    </view>
+
+    <!-- 横屏双手握持：右手拇指落点在最右下角，把最常用的「咬」放最右 -->
+    <view class="action-zone">
+      <button class="act act-item" hover-class="act-hover" bindtap="onAction" data-act="heal">瓶{{items.heal}}</button>
+      <button class="act" hover-class="act-hover" bindtap="onAction" data-act="enter">下潜</button>
+      <button class="act" hover-class="act-hover" bindtap="onAction" data-act="jump">跳</button>
+      <button class="act act-skill" hover-class="act-hover" bindtap="onAction" data-act="skill">{{hud.skillCd > 0 ? hud.skillCd : '技'}}</button>
+      <button class="act act-guard" hover-class="act-guard-hover" bindtouchstart="onGuardStart" bindtouchend="onGuardEnd" bindtouchcancel="onGuardEnd">{{hud.guard ? '守!' : '守'}}</button>
+      <button class="act act-bite" hover-class="act-bite-hover" bindtouchstart="onHoldStart" bindtouchend="onHoldEnd" bindtouchcancel="onHoldEnd" data-act="bite">咬</button>
+    </view>
+
+    <view class="hud-skill">技能：{{hud.skillName}}<text wx:if="{{hud.skillKind === 'active'}}"> · CD {{hud.skillCd}}s</text><text wx:else> · 被动</text></view>
+  </view>
+
+  <!-- 通用弹层 -->
+  <view class="overlay" wx:if="{{panel !== ''}}">
+    <view class="panel">
+      <view class="panel-head">
+        <text class="panel-title">{{panelTitle}}</text>
+        <text class="panel-close" bindtap="closePanel">×</text>
+      </view>
+
+      <scroll-view scroll-y class="panel-body" wx:if="{{panel === 'stats'}}">
+        <view class="panel-summary">基因点 {{saveView.gene}} · 每项最多 +{{statCap}} 点 · 1 基因点 = 1 点属性</view>
+        <view class="list-item" wx:for="{{statList}}" wx:key="key">
+          <view class="item-main">
+            <text class="item-name">{{item.name}} +{{item.value}}</text>
+            <text class="item-desc">{{item.desc}}</text>
+          </view>
+          <view class="item-ops">
+            <button class="op" data-key="{{item.key}}" data-n="1" bindtap="upgradeStat">+1</button>
+            <button class="op" data-key="{{item.key}}" data-n="10" bindtap="upgradeStat">+10</button>
+          </view>
+        </view>
+      </scroll-view>
+
+      <scroll-view scroll-y class="panel-body" wx:if="{{panel === 'shop'}}">
+        <view class="panel-summary">基因点 {{saveView.gene}} · 宝石 {{saveView.gem}} · 超凡/泰坦不可解锁，只能靠体验卡</view>
+        <view class="list-item" wx:for="{{shopList}}" wx:key="id">
+          <view class="item-main">
+            <text class="item-name">{{item.name}} <text class="price">{{item.priceText}}</text></text>
+            <text class="item-desc">{{item.desc}}</text>
+          </view>
+          <button class="op" data-id="{{item.id}}" bindtap="buyShop">购买/兑换</button>
+        </view>
+        <view class="panel-note">超凡鱼类击杀掉 1 基因点；海面核辐射桶咬掉吃掉也掉 1 基因点；多余基因点可换成宝石。</view>
+      </scroll-view>
+
+      <scroll-view scroll-y class="panel-body" wx:if="{{panel === 'fish'}}">
+        <view class="panel-summary">普通鱼类每累计击杀 100 只解锁一种 · 已解锁 {{saveView.unlocked.length}}/14</view>
+        <view class="list-item" wx:for="{{fishList}}" wx:key="id">
+          <view class="item-main">
+            <text class="item-name">{{item.name}} <text class="price">{{item.stateText}}</text></text>
+            <text class="item-desc">攻 {{item.atk}} 血 {{item.hp}} 防 {{item.def}} · {{item.skillName}}（{{item.skillKindText}}）</text>
+            <text class="item-desc">{{item.skillDesc}}</text>
+          </view>
+          <button class="op" wx:if="{{item.selectable}}" data-id="{{item.id}}" bindtap="selectFish">选用</button>
+        </view>
+      </scroll-view>
+
+      <scroll-view scroll-y class="panel-body" wx:if="{{panel === 'guide'}}">
+        <view class="panel-summary">开局 0 级 · 等级上限 200 · 主动技能统一冷却 20 秒</view>
+        <view class="guide-item" wx:for="{{guideList}}" wx:key="t">
+          <text class="guide-t">{{item.t}}</text>
+          <text class="guide-d">{{item.d}}</text>
+        </view>
+      </scroll-view>
+
+      <view class="panel-body relic-body" wx:if="{{panel === 'relic'}}">
+        <text class="relic-file">{{relicData.file}}</text>
+        <text class="relic-value">{{relicData.value}}</text>
+        <text class="relic-label">{{relicData.label}}</text>
+        <text class="panel-note">已收集 {{saveView.relics.length}}/3 份文件；集齐并达到 100 级后泰坦「核能巨兽」苏醒（攻击 300 / 血量 2500 / 防御 100）。</text>
+        <button class="btn-main small" bindtap="closePanel">收起文件</button>
+      </view>
+
+      <view class="panel-body" wx:if="{{panel === 'pause'}}">
+        <view class="panel-summary">游戏已暂停</view>
+        <button class="btn-main small" bindtap="closePanel">继续游戏</button>
+        <button class="btn-ghost wide" bindtap="openPanel" data-panel="guide">玩法说明</button>
+        <button class="btn-ghost wide" bindtap="openPanel" data-panel="stats">属性面板</button>
+        <button class="btn-ghost wide" bindtap="quitGame">结束本局</button>
+      </view>
+
+      <view class="panel-body" wx:if="{{panel === 'over'}}">
+        <text class="over-title">{{overData.reason}}</text>
+        <view class="over-grid">
+          <text>本局等级 {{overData.level}}</text>
+          <text>击杀 {{overData.kills}}</text>
+          <text>获得基因点 {{overData.gene}}</text>
+          <text>遗迹 {{overData.relics}}/3</text>
+          <text>存活 {{overData.time}} 秒</text>
+        </view>
+        <text class="panel-note">局外养成（基因点 / 宝石 / 属性点 / 鱼类解锁 / 遗迹）已自动保存。</text>
+        <button class="btn-main small" bindtap="backMenu">返回主菜单</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="toast" wx:if="{{toast.show}}" style="color:{{toast.color}}">{{toast.text}}</view>
+</view>

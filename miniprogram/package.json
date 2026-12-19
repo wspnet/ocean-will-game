@@ -1,0 +1,9 @@
+{
+  "name": "hai-de-yi-zhi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "海的意志 · 微信小游戏",
+  "dependencies": {
+    "@tencent-ai/workbuddy-analytics": "^0.1.4"
+  }
+}

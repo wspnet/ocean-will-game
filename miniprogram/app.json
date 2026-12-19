@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "海的意志",
+    "navigationStyle": "custom",
+    "pageOrientation": "landscape",
+    "navigationBarBackgroundColor": "#04121f",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#04121f",
+    "backgroundTextStyle": "light"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

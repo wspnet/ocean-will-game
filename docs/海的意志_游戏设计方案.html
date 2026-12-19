@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="r2930M3U1poXdXZRn9anBH">
+<head data-page-node-id="1iTIkfhGecYlZw8j2LLGao">
+<meta charset="utf-8" data-page-node-id="5lDK4CjBoH1FE1mbR7ONID" />
+<meta name="viewport" content="width=device-width, initial-scale=1" data-page-node-id="F7kXUCBimxFXXNfF9fnRuh" />
+<title>《海的意志》游戏设计方案 v0.1</title>
+<style>
+  :root{
+    --ink:#12232e; --ink-2:#3b5563; --ink-3:#6b8492;
+    --sea-900:#062a3f; --sea-700:#0b4a63; --sea-500:#0e7c86; --sea-300:#3fb3c4;
+    --sand:#f6f2ea; --line:#dbe5ea; --paper:#ffffff; --bg:#f2f6f7;
+    --warn:#c2410c; --warn-bg:#fff4ec; --ok:#0f766e; --ok-bg:#eefaf7;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    font-size:15px; line-height:1.75; letter-spacing:.2px;
+  }
+  .layout{display:flex; align-items:flex-start; max-width:1440px; margin:0 auto;}
+
+  /* ---------- 侧栏目录 ---------- */
+  nav.toc{
+    position:sticky; top:0; flex:0 0 268px; height:100vh; overflow:auto;
+    padding:28px 18px 40px 24px; border-right:1px solid var(--line);
+    background:linear-gradient(180deg,#fbfdfd, #f4f9fa);
+  }
+  nav.toc h4{margin:0 0 14px; font-size:12px; letter-spacing:2px; color:var(--ink-3); font-weight:600}
+  nav.toc a{
+    display:block; padding:5px 10px; margin:1px 0; color:var(--ink-2);
+    text-decoration:none; font-size:13px; border-radius:6px; border-left:2px solid transparent;
+  }
+  nav.toc a:hover{background:#e8f3f5; color:var(--sea-700)}
+  nav.toc a.sub{padding-left:22px; font-size:12.5px; color:var(--ink-3)}
+  nav.toc a.grp{margin-top:12px; font-weight:600; color:var(--sea-700); font-size:12px; letter-spacing:.5px}
+
+  /* ---------- 主体 ---------- */
+  main{flex:1 1 auto; min-width:0; padding:0 0 80px; background:var(--paper); box-shadow:0 0 60px rgba(6,42,63,.06)}
+
+  header.cover{
+    padding:56px 64px 40px; color:#eaf6f8;
+    background:radial-gradient(120% 140% at 8% -10%, #12778a 0%, #0b4a63 45%, #062a3f 100%);
+    position:relative; overflow:hidden;
+  }
+  header.cover:after{
+    content:""; position:absolute; right:-60px; bottom:-90px; width:340px; height:340px;
+    border-radius:50%; border:1px solid rgba(255,255,255,.18);
+    box-shadow:0 0 0 40px rgba(255,255,255,.05), 0 0 0 90px rgba(255,255,255,.035);
+  }
+  .kicker{font-size:12px; letter-spacing:4px; opacity:.72; margin-bottom:16px}
+  header.cover h1{margin:0; font-size:44px; line-height:1.15; letter-spacing:2px; font-weight:700}
+  header.cover h1 small{display:block; font-size:15px; letter-spacing:1px; font-weight:400; opacity:.8; margin-top:12px}
+  .meta{display:flex; flex-wrap:wrap; gap:10px 26px; margin-top:28px; font-size:13px; opacity:.9; position:relative; z-index:1}
+  .meta b{font-weight:600; opacity:1}
+
+  section{padding:38px 64px 6px; border-top:1px solid var(--line)}
+  section:first-of-type{border-top:none}
+  h2{
+    font-size:23px; margin:0 0 6px; color:var(--sea-900); letter-spacing:1px;
+    display:flex; align-items:baseline; gap:12px;
+  }
+  h2 .no{
+    font-size:13px; font-weight:700; color:#fff; background:var(--sea-500);
+    padding:3px 9px; border-radius:6px; letter-spacing:1px; transform:translateY(-3px);
+  }
+  h3{font-size:16.5px; margin:26px 0 8px; color:var(--sea-700); letter-spacing:.6px}
+  h4{font-size:14px; margin:18px 0 6px; color:var(--ink); letter-spacing:.4px}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0 8px 0; padding-left:22px}
+  li{margin:4px 0}
+  small.note{color:var(--ink-3); font-size:12.5px}
+  code{background:#eef4f6; padding:1px 5px; border-radius:4px; font-family:ui-monospace,Consolas,Menlo,monospace; font-size:12.5px; color:#124b5e}
+  b.hl{color:var(--sea-700)}
+
+  table{width:100%; border-collapse:collapse; margin:12px 0 16px; font-size:13.2px; background:#fff}
+  th,td{border:1px solid var(--line); padding:7px 9px; text-align:left; vertical-align:top}
+  th{background:#f0f7f8; color:var(--sea-900); font-weight:600; white-space:nowrap}
+  td.num,th.num{text-align:right; font-variant-numeric:tabular-nums}
+  tr:nth-child(even) td{background:#fcfdfd}
+  caption{caption-side:bottom; text-align:left; color:var(--ink-3); font-size:12px; padding-top:6px}
+  .scroll{overflow-x:auto}
+
+  .grid{display:grid; gap:14px; margin:14px 0}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .card{border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; background:#fbfdfe}
+  .card h5{margin:0 0 6px; font-size:13.5px; color:var(--sea-700); letter-spacing:.5px}
+  .card p{margin:4px 0; font-size:13px; color:var(--ink-2)}
+  .card .kpi{font-size:22px; font-weight:700; color:var(--sea-700); letter-spacing:.5px}
+
+  .callout{border-left:3px solid var(--sea-300); background:#f4fafb; padding:12px 16px; border-radius:0 8px 8px 0; margin:14px 0; font-size:13.5px}
+  .callout.warn{border-color:#ea8c5c; background:var(--warn-bg)}
+  .callout.ok{border-color:#2fb39a; background:var(--ok-bg)}
+  .callout b{color:var(--sea-900)}
+  .callout.warn b{color:var(--warn)}
+
+  .tag{display:inline-block; font-size:11.5px; padding:1px 7px; border-radius:20px; background:#e6f2f4; color:var(--sea-700); margin-right:6px; white-space:nowrap}
+  .tag.p0{background:#fde8e0; color:#b3410b}
+  .tag.p1{background:#fff3cd; color:#8a6100}
+  .tag.p2{background:#e6f2f4; color:#0b4a63}
+  .tag.t0{background:#d9f0f4; color:#065a6b}
+  .tag.t1{background:#e8f4e6; color:#2f6b25}
+  .tag.t2{background:#f3e6f8; color:#6b2a86}
+  .tag.boss{background:#fbe0e0; color:#8f1d1d; font-weight:600}
+
+  .swim{height:3px; border-radius:2px; background:linear-gradient(90deg,var(--sea-300),var(--sea-700),transparent); margin:22px 0 4px; opacity:.5}
+  footer{padding:26px 64px 40px; color:var(--ink-3); font-size:12px; border-top:1px solid var(--line)}
+
+  @media (max-width:1080px){
+    nav.toc{display:none}
+    header.cover{padding:40px 26px 32px}
+    header.cover h1{font-size:32px}
+    section{padding:30px 26px 4px}
+    footer{padding:20px 26px 30px}
+    .g2,.g3,.g4{grid-template-columns:1fr}
+  }
+  @media print{
+    body{background:#fff} nav.toc{display:none}
+    main{box-shadow:none}
+    section{page-break-inside:auto} h2{page-break-after:avoid}
+    table{page-break-inside:auto} tr{page-break-inside:avoid}
+  }
+</style>
+</head>
+<body data-page-node-id="iNsVLibAz2QX7TRMTJp1Nc">
+<div class="layout" data-page-node-id="Ag6FSBeNeCyFkq92AmmN9R">
+
+<nav class="toc" data-page-node-id="PGNIRcqv5XWHAHcjcCVhOO">
+  <h4 data-page-node-id="VU4as4Ka9joACh6DEOKq53">目 录</h4>
+  <a class="grp" href="#s1" data-page-node-id="BgyxmWVi4tcMwWO4GbEzv6">一 项目概览</a>
+  <a class="grp" href="#s2" data-page-node-id="EIPp2EuRC8NqByHvIPuvZ9">二 需求梳理与裁定</a>
+  <a class="sub" href="#s2-1" data-page-node-id="FSSDHCPwc5jM01rkbDigLj">2.1 需求条目化清单</a>
+  <a class="sub" href="#s2-2" data-page-node-id="PPZLKgGBJn7lsCUnEy3FRp">2.2 冲突与歧义裁定</a>
+  <a class="sub" href="#s2-3" data-page-node-id="lqZeZdDi6UCVshrfk0fq3T">2.3 待确认清单</a>
+  <a class="grp" href="#s3" data-page-node-id="j162FumqvSTz9kR42XpdgV">三 世界观与叙事</a>
+  <a class="grp" href="#s4" data-page-node-id="FgrYS6kXYj5EMZKLGKeFYD">四 核心玩法系统</a>
+  <a class="sub" href="#s4-1" data-page-node-id="tc3rVDHZHdcvREfrEeXtPV">4.1 视角与操作</a>
+  <a class="sub" href="#s4-2" data-page-node-id="AYz0629HEAiyDSgEJiQ0uo">4.2 战斗与伤害</a>
+  <a class="sub" href="#s4-3" data-page-node-id="7aqGWK2OvyChmD7m0rPcza">4.3 成长与形态进化</a>
+  <a class="sub" href="#s4-4" data-page-node-id="Cs98trnSz2OHtl6rzGRETg">4.4 解锁系统</a>
+  <a class="sub" href="#s4-5" data-page-node-id="ZzWl7RQJ9eV7nwBSKnFmYD">4.5 环境交互</a>
+  <a class="sub" href="#s4-6" data-page-node-id="VW4XCInolDuTP7aNeRoNJi">4.6 局内进程与深度</a>
+  <a class="sub" href="#s4-7" data-page-node-id="Rc1ZhmJzErWaA40L4xRG0U">4.7 终局战：核能巨兽</a>
+  <a class="sub" href="#s4-8" data-page-node-id="f2ZvBZsz62IOZfWQComjq9">4.8 结算与通关</a>
+  <a class="grp" href="#s5" data-page-node-id="Z6biBWfPcmVTavvi8retkQ">五 数值设计</a>
+  <a class="sub" href="#s5-1" data-page-node-id="dRwrn7ggXro9nhhYqbISpk">5.1 通用公式</a>
+  <a class="sub" href="#s5-2" data-page-node-id="vO1wSDCLl04wibZBfvOaEg">5.2 等级与经验曲线</a>
+  <a class="sub" href="#s5-3" data-page-node-id="BEItHzoGj2eyKSnPYENqJD">5.3 鱼种数值总表</a>
+  <a class="sub" href="#s5-4" data-page-node-id="lH8dTbBf3D2CIGFzamE6fQ">5.4 Boss 数值与技能</a>
+  <a class="sub" href="#s5-5" data-page-node-id="WhmiiecQ8mkUZSCfxCYghp">5.5 平衡校验与调参</a>
+  <a class="grp" href="#s6" data-page-node-id="UXnCKu9o8fbC5BoCU1piRh">六 关卡与地图</a>
+  <a class="grp" href="#s7" data-page-node-id="TIn2DmFJ7Tttv0y8BzwtUq">七 UI / UX</a>
+  <a class="grp" href="#s8" data-page-node-id="0rjde4CC07ZMcIHwDjW6aY">八 技术方案（微信小游戏）</a>
+  <a class="sub" href="#s8-1" data-page-node-id="JefijNiPD64fDATlxs83sZ">8.1 平台约束</a>
+  <a class="sub" href="#s8-2" data-page-node-id="8uMt4DoLQ0CgwO6wSxuby7">8.2 引擎选型</a>
+  <a class="sub" href="#s8-3" data-page-node-id="BBSWHUFVsBr0lDemrdI1PZ">8.3 架构分层</a>
+  <a class="sub" href="#s8-4" data-page-node-id="nBEOvE3CWNOMQZ1IljDjFF">8.4 性能与内存</a>
+  <a class="sub" href="#s8-5" data-page-node-id="dJOPbJjrhQx26ssMnDct8g">8.5 配置与存档</a>
+  <a class="grp" href="#s9" data-page-node-id="gMNnap5wGhgmIvDnYHDVHg">九 开发步骤与排期</a>
+  <a class="grp" href="#s10" data-page-node-id="YEypntvjaHKgk07S5sbZJp">十 上线与资质申请</a>
+  <a class="grp" href="#s11" data-page-node-id="W4RRDmt0hmThBYyCkc4Mfb">十一 风险清单</a>
+  <a class="grp" href="#s12" data-page-node-id="JSjdSFtYDru1iCN6oMH61K">十二 后续版本规划</a>
+  <a class="grp" href="#s13" data-page-node-id="EbvDPBLcBriy631wuxgKm2">十三 附录</a>
+</nav>
+
+<main data-page-node-id="WjIDNAKy4WNgAMvEONHmi5">
+
+<header class="cover" data-page-node-id="f3l9z7jgy9Sr0WysKcD4tR">
+  <div class="kicker" data-page-node-id="rnTAkFx455ezYSmGL0CEHQ">WECHAT MINI GAME · GAME DESIGN DOCUMENT</div>
+  <h1 data-page-node-id="6J3vB9U9QDpviMlGwVeCzW">海的意志
+    <small data-page-node-id="A31jwikE5iq8xRywI7SXe7">Will of the Sea — 第一海域「被污染的地球之海」完整策划与技术方案</small>
+  </h1>
+  <div class="meta" data-page-node-id="GLYBVMbIzjZHyEBKJC0jKd">
+    <span data-page-node-id="x4Gwei0rCpVgzLdLPwVvpZ"><b data-page-node-id="OhFmWlL6MJpTAowAAV9Nku">版本</b> v0.1（首版立项稿）</span>
+    <span data-page-node-id="NPqICtZHWydt0hjMJtMhBY"><b data-page-node-id="VrqyMPFibdmRmnfY5TifF6">日期</b> 2026-12-13</span>
+    <span data-page-node-id="ObUfnhD1Z9puXXXrS1VJFS"><b data-page-node-id="kBq0c01iWosyYGzoTy1gf6">平台</b> 微信小游戏（横屏）</span>
+    <span data-page-node-id="l2rUSM6ygQG0cRCVfWRHKj"><b data-page-node-id="Az15OsHuKXUEcP0krvClUQ">类型</b> 2D 横版 · 深海吞噬成长 · Roguelite 单局</span>
+    <span data-page-node-id="aEPgHuBtX1sBXYTDpDrvYo"><b data-page-node-id="JVrOFadMTIylztNFuhuMEk">单局时长</b> 15–20 分钟</span>
+  </div>
+</header>
+
+<!-- ================= 1 ================= -->
+<section id="s1" data-page-node-id="VAXkOkEtJZHOBn2id6ADwd">
+  <h2 data-page-node-id="OwLqQmjMxMCQcF58GOK0b4"><span class="no" data-page-node-id="jIAfxDuZgDSBWqikmTjKmE">壹</span>项目概览</h2>
+
+  <p data-page-node-id="YIKt4nIY0LfXKf1SWWc2cO">《海的意志》是一款以"海洋意志"为叙事主体的横版深海成长游戏。玩家被海之意志唤醒，以不同鱼类的形态潜入被污染的海域，通过不断吞噬、进化，从一条幼鱼成长为能对抗"核能巨兽"的深海霸主，最终净化海域。</p>
+
+  <div class="grid g4" data-page-node-id="IbCmm88TrpiaHccsDpBZtC">
+    <div class="card" data-page-node-id="FHdhGxArVwMlxOdaL6lNwe"><h5 data-page-node-id="YEv9ckNlECuODrJ0wai8Ge">核心体验</h5><div class="kpi" data-page-node-id="QQBqDMZ0bcIfJ6mfQGv2gg">吞噬 · 进化</div><p data-page-node-id="M9RCz1g5neRDUgBovGBSDE">初始 100 点三围，300 级封顶，体型随等级肉眼可见地变长变威</p></div>
+    <div class="card" data-page-node-id="QXrfIqjbaUmVsxEWBAwVJ9"><h5 data-page-node-id="rQGjAPnawpNuae6JypRacp">核心循环</h5><div class="kpi" data-page-node-id="sVv8vsUe2rhfiAuycUhqDx">杀 → 升级 → 变强</div><p data-page-node-id="6UN91STABokDpp08t2356F">击杀取经验，等级解锁形态与数值，深度驱动更强的鱼刷新</p></div>
+    <div class="card" data-page-node-id="aEs0NXWEcpl1srTFkOrZcT"><h5 data-page-node-id="xUXE4NStRTdUqDUVVE6FAV">局内目标</h5><div class="kpi" data-page-node-id="ySU7sm9FL2D9T7zcra9Nhg">300 级 → 击杀 Boss</div><p data-page-node-id="r1nhLjLJILHhYz5uVc9l8r">满级刷新"核能巨兽"，战胜即净化海域、获得称号</p></div>
+    <div class="card" data-page-node-id="EuaVcdl97RCjSNA51GFhYT"><h5 data-page-node-id="2wPUCCQFHGqWIvv80Bv5Ua">长线目标</h5><div class="kpi" data-page-node-id="HBbDgG7cwTrlmQi1alfWxs">25 种鱼全解锁</div><p data-page-node-id="jwxCTYQBIiEAXoMIcNqWOn">击杀同类 100 只解锁常规鱼，10,000 只解锁超凡鱼</p></div>
+  </div>
+
+  <h3 data-page-node-id="MXazIuQ4v8q6PxWudDNOPX">设计支柱</h3>
+  <ol data-page-node-id="bMGpxEVZy2SIK9ivs3Bzpt">
+    <li data-page-node-id="p9B4EUSkUXTafSjtduWtoC"><b class="hl" data-page-node-id="ZuqhCddDePsYHB8KpHH4NT">体型的叙事性成长</b>：等级不只改数字，更直接改"镜头里谁大谁小"。玩家每跨过一个等级段，模型变长、变威风，环境鱼统一缩小——既强化力量感，又是内存优化手段（同一套贴图靠缩放完成，不额外生产美术资源）。</li>
+    <li data-page-node-id="SDcK7kW0pEfVbzaxyyJFm4"><b class="hl" data-page-node-id="vkiJCeUqT5axIAsG18OWFG">环境即战斗资源</b>：岩石既是障碍也是掩体（玩家被岩体完全遮挡时，敌鱼丢失目标）；浮冰既是陷阱也是跳台；水晶洞与遗迹是等级与情报的跳跃式补给点。玩家永远在"地形"里打，而不是在空场里打。</li>
+    <li data-page-node-id="qbiN4vwKFF5WgxoJSmA1fb"><b class="hl" data-page-node-id="cBz6mLjYlsG1Tp3B6FgdI8">一次完整、可重开的单局</b>：从 1 级幼鱼到与泰坦级 Boss 对撞，全部压缩进一局 15–20 分钟，符合小游戏"随时开、随时停"的碎片化场景。</li>
+    <li data-page-node-id="tWt134Bt6nm8z7NeUCF0lD"><b class="hl" data-page-node-id="4lnGX5blF6F5zIiAS3T7QG">数值驱动，配置可调</b>：所有鱼、技能、曲线、刷新权重都在 JSON 配置表里，不写死代码，便于上线后快速调平衡。</li>
+  </ol>
+
+  <h3 data-page-node-id="hEDbgLNbtxXmplN2cAt65v">目标用户与市场定位</h3>
+  <div class="scroll" data-page-node-id="EXkh181jFnxJ6PEI00SgiH">
+  <table data-page-node-id="vCjfA4gxIPzhNC7gvspzBY">
+    <tr data-page-node-id="DToTg4t6NwQqZ25aHzrcKv"><th style="width:130px" data-page-node-id="sSwoK2qYW2YXU9kQUKa7RP">维度</th><th data-page-node-id="trz19MBAGrwPkJdM6yNClz">设定</th></tr>
+    <tr data-page-node-id="TvzfxgpRTGBImocdPwRTPc"><td data-page-node-id="aPUKhXrcyn79SbsgDDBILu">核心人群</td><td data-page-node-id="bQ0sbZe2M8SoIGTh8yhb7u">18–35 岁，喜欢《饥饿鲨》《吞食鱼》《吸血鬼幸存者》类"越吃越大"爽感的轻度玩家</td></tr>
+    <tr data-page-node-id="2yyzcKXq1v95HvVSbmVR6i"><td data-page-node-id="3tSGubIOLmHvH4NIFNv0yc">机会点</td><td data-page-node-id="4OUAHzrRtJUkwgkFbh6LID">微信生态内"海洋吞噬"题材供给少；本项目用"鱼类图鉴 + 局内进化 + Boss 战"做出差异化</td></tr>
+    <tr data-page-node-id="22Ny6WCyvfphil8WvqYdeq"><td data-page-node-id="BqpKzXZT4571gpLKsPVBjw">上手门槛</td><td data-page-node-id="vFecT4hQe0vkkClSYHk09b">单手可玩：左摇杆游动，自动普攻，只有冲刺和技能两个按钮</td></tr>
+    <tr data-page-node-id="vHIt04y5hF8AXychbuX0N6"><td data-page-node-id="4hikn6I6AnGkNqvVVtkpmt">变现模型</td><td data-page-node-id="91upSYMDSEeXcxVKZ550wi">IAA 为主（激励视频复活 / 双倍经验 / 换鱼），个人主体即可上线</td></tr>
+    <tr data-page-node-id="xvTmkoZkiDOEz7mEnnn9aD"><td data-page-node-id="trT3lJtogewdFuvHC3Kqyk">传播点</td><td data-page-node-id="loyjhMOdiyHPBiH2NNnCU7">通关称号"深海之王"分享卡片、300 级巨型形态截图</td></tr>
+  </table>
+  </div>
+</section>
+
+<!-- ================= 2 ================= -->
+<section id="s2" data-page-node-id="INH6VblUmJ1GkCH3qDJMQt">
+  <h2 data-page-node-id="trDWLa82HCpAtwKb5C8I36"><span class="no" data-page-node-id="FeuVgJjzX8bM3WwVuipG1f">贰</span>需求梳理与裁定</h2>
+  <p data-page-node-id="JWSSd9sjYE2NCCa4I5aDR5">原始需求为口述记录，存在重复、口误与数值冲突。本章先将其拆成可执行条目，再逐条裁定冲突项，最后列出必须由策划最终确认的悬空项。</p>
+
+  <h3 id="s2-1" data-page-node-id="nSeiznCvTfB1K9xwN83S3O">2.1 需求条目化清单</h3>
+  <div class="scroll" data-page-node-id="uPb05OG9KTmEWqbJekb3aj">
+  <table data-page-node-id="BusJNhtWHk5btsWic35wTL">
+    <tr data-page-node-id="UkAWHkv6FAeABoitOGS7JM"><th style="width:56px" data-page-node-id="sF0XvVTHeGHHgqoEGCOIj0">编号</th><th style="width:88px" data-page-node-id="tyB7WaHAoGCN1e1mIrb0Jm">模块</th><th data-page-node-id="cBoUp65DWOkpUYyv9ZLCnd">需求描述（结构化）</th><th style="width:64px" data-page-node-id="QJFlJiNRono3yWouF4u3th">优先级</th></tr>
+    <tr data-page-node-id="pGxaaO3gKoDXkFXYMS1izv"><td data-page-node-id="Yy75PHmu7eYqGECfUjS4na">R-01</td><td data-page-node-id="5AAszpp0XhLMc85KB9VtwZ">世界观</td><td data-page-node-id="Z59EK9PxYrSnbHy9y6J0Uy">核心设定为"海的意志"，玩家被派遣到不同星球的海域解决危机</td><td data-page-node-id="HSSp2gwbPgAhRRsU7Bv4nD"><span class="tag p0" data-page-node-id="qwFTkCzrqh1xKwF3kjhefm">P0</span></td></tr>
+    <tr data-page-node-id="y1YKNzp73hg2NwwbNerJao"><td data-page-node-id="DEUv5bl3eLK1Vprv4imoqT">R-02</td><td data-page-node-id="AMgVWSkoHLSR6kGBhzxBxE">世界观</td><td data-page-node-id="yRgwaA5rOGaESjZv5S1BGp">首发内容为"第一海域"，主题为地球的污染危机</td><td data-page-node-id="E28zBzcop2YQ01OoCzpggX"><span class="tag p0" data-page-node-id="uNeOd3XGrvOUQ2eRisGpVD">P0</span></td></tr>
+    <tr data-page-node-id="EYHqxksZ0eiHhDUU3ATz5L"><td data-page-node-id="ORp0v4n27XjbBHEkhk9Njh">R-03</td><td data-page-node-id="LKS2s0TFro1PCDc86jGQNY">视角</td><td data-page-node-id="GPoHdYcRsXrl9QW7b0TZQk">2D 横版侧视；有海面、水下、地底三层空间</td><td data-page-node-id="EkvdpKvlXtQoaFQUg1WLMy"><span class="tag p0" data-page-node-id="IRy2hszGbAQDyNR1YFIEhC">P0</span></td></tr>
+    <tr data-page-node-id="WR75sYRbRGzHdnrC0gCn2i"><td data-page-node-id="h3Byxtw2CiMtiFwCjiLOKQ">R-04</td><td data-page-node-id="0WJJ8MuBTN3LPa6Ul9xoqT">成长</td><td data-page-node-id="2X8Mu5McguEfZbD7PpBO1V">初始鱼血量/攻击/防御基准均为 100 量级；等级上限 300 级</td><td data-page-node-id="e5446JZk2pgl4DZ6HEo0qS"><span class="tag p0" data-page-node-id="9TZD5aPMCJmqIW9uA0ULSg">P0</span></td></tr>
+    <tr data-page-node-id="xr6ruobO3qJcdGYiVlJgtk"><td data-page-node-id="oP4ua606MJKrOdN4Igxyp6">R-05</td><td data-page-node-id="tmFweXCxc34axDUk6qV9nf">成长</td><td data-page-node-id="eAFEE3BDu13FJd7wopS2EC">等级提升后玩家模型变修长、变威风；周围其他鱼视觉缩小，用于减少内存</td><td data-page-node-id="jk3n6s6QuH6Qk8Viphk15s"><span class="tag p0" data-page-node-id="wtYSEIFZbE1WmQqbxH8mYW">P0</span></td></tr>
+    <tr data-page-node-id="4xnHqiuDdc7BhuDCHQ3GLQ"><td data-page-node-id="y9jM4sGrW0oflsI78YmAd9">R-06</td><td data-page-node-id="q361RIFQv3FINsIIURQYc4">经验</td><td data-page-node-id="vVoPkJ4T6Z9AZxpdDBY4q3">1 级起每级 100 经验；100 级后基础 1000 × 下一等级；200 级后基础 10000 × 下一等级</td><td data-page-node-id="sPlA4VdF52XLKoslKDYHMX"><span class="tag p0" data-page-node-id="pJxksgD5jlkwGZuAzG0dGb">P0</span></td></tr>
+    <tr data-page-node-id="FGLafgRXQGVA97mU2MiR73"><td data-page-node-id="SkCtGxgn77pj5mb78UVZEU">R-07</td><td data-page-node-id="0YfAWGXFg0KQDRTFaM0lOn">战斗</td><td data-page-node-id="g40RCH8hxn9DuobT4DWoeY">所有鱼类的基础攻击 / 血量 / 防御均随等级成长</td><td data-page-node-id="ypmfv3eUHB0qpFExi62VOZ"><span class="tag p0" data-page-node-id="p6FEjzmMgfSBznhfqAH1fw">P0</span></td></tr>
+    <tr data-page-node-id="RkL6qTUtuCco57GUaIEV8B"><td data-page-node-id="xLpY6NhtulJCwoYrpQDHHp">R-08</td><td data-page-node-id="yyAiQhRShI5MBxBXvIYfHi">战斗</td><td data-page-node-id="GTjHq9NY6ByjPrhkSeI50k">地底海水域；地图有 2–3 个随机洞口，洞下通道互相连通</td><td data-page-node-id="Y9CLq8o7Lux9Wm6IGfP9lj"><span class="tag p0" data-page-node-id="B9C9LfaVgRfZBG6pojNyhX">P0</span></td></tr>
+    <tr data-page-node-id="p7j4hEUBNRcqnQEOxF3Gz8"><td data-page-node-id="Wcvjs0tFAsBbLfMRW31wVS">R-09</td><td data-page-node-id="laTvRJBmX2RuT7NH1vO51e">战斗</td><td data-page-node-id="kfi9rFPxgWlFDit2AGY41w">每个洞口内各有 1 颗水晶（蓝 / 紫 / 金），水晶数量等于洞口数量</td><td data-page-node-id="7PEzVO78yYCG9Cl25Fow6j"><span class="tag p0" data-page-node-id="buYH64TqnpqeNloICaOot3">P0</span></td></tr>
+    <tr data-page-node-id="raEEAgkkmqY3b6SlttkzZv"><td data-page-node-id="QFtzR7fejtiByN16oq1Rep">R-10</td><td data-page-node-id="38nJDDGV0ZIWF2AUbw84cR">战斗</td><td data-page-node-id="eohzt8L4arxQTKCcrCXmp5">破坏水晶掉落包裹水晶的泡泡，吃掉后"至少提升 1 级"</td><td data-page-node-id="9Q8DQaJV1MIGLBTkktn91x"><span class="tag p0" data-page-node-id="OZpGmIitCzpDKVZpulyfUT">P0</span></td></tr>
+    <tr data-page-node-id="jVmvFlnUwLdCysBO53OsOC"><td data-page-node-id="alNLhfstaiGJlNl4Dv9gHs">R-11</td><td data-page-node-id="PbQNAQnIJp5HuIE8rQwG8x">战斗</td><td data-page-node-id="VLJqrh3ndm2tPGxPxH00i9">水晶洞内同样会刷新鱼类（有风险）</td><td data-page-node-id="OCF4P75hxLCW1KsZB29L5h"><span class="tag p0" data-page-node-id="egzUzXduxZwk1SswmNdB8c">P0</span></td></tr>
+    <tr data-page-node-id="wrzVUioAEDtcDQxLMCO4Bk"><td data-page-node-id="LBB86F4FqKiMRHiyE8gdFG">R-12</td><td data-page-node-id="YWt0wiUw5hWqOJqGp5iQkU">环境</td><td data-page-node-id="mPzAJZWcenvEQlKmWTXUzv">海底随机刷新遗迹，共 3 处，每处含 1 个文件存储模块</td><td data-page-node-id="zYl5FHbBbdulSctfwGygRb"><span class="tag p0" data-page-node-id="j1HaKkSHmbFegbT6rWrH8r">P0</span></td></tr>
+    <tr data-page-node-id="DllFnO2fg2M20ZXzCAufmV"><td data-page-node-id="h73J1AHy0ms4C6uqz8kZ8e">R-13</td><td data-page-node-id="9XCs4GUB2fkQOLdnDsmcGv">环境</td><td data-page-node-id="HydFIwGiMm5jwbXGqaoiKT">3 个遗迹解锁后分别获得最终 Boss 的 3 个属性：338 / 2324 / 150</td><td data-page-node-id="s4GjAWzmOeZTPGKlOPNG5P"><span class="tag p0" data-page-node-id="oJQ1l0Asp7n82Yfzo0kZnF">P0</span></td></tr>
+    <tr data-page-node-id="tvmvpDsaEnKPaxfq4saasV"><td data-page-node-id="ZJERFtPCOXjxmD6OhWZGzk">R-14</td><td data-page-node-id="dStaBC4ZrJCDAPa51Jikl0">环境</td><td data-page-node-id="Pue9TADlEZw1AiDzq6ID38">背景含珊瑚、岩石、海草等装饰物；地图底部有岩石，玩家被岩石完全遮挡时敌鱼无法发现玩家</td><td data-page-node-id="kqZSifoRAmJEeJJ0dM5gqV"><span class="tag p0" data-page-node-id="BcewVk8lb4U7PcTCOsXsji">P0</span></td></tr>
+    <tr data-page-node-id="i8kOHMVRRG0oTOxkcAojVb"><td data-page-node-id="xJEuEWRKEbi2yxAoO2SioV">R-15</td><td data-page-node-id="jk3s7wJMKCvuPts3uOLXEb">环境</td><td data-page-node-id="eyOqbqnxoUBu2cZdzKfDjy">海面随机刷新浮冰；玩家咬击可破坏冰块；可跳上浮冰，冰上无水时只能缓慢移动</td><td data-page-node-id="TBHPPa8ftYgqyEqcPZSyw8"><span class="tag p0" data-page-node-id="FeY5Rk7RMB8WiWhFJonU5E">P0</span></td></tr>
+    <tr data-page-node-id="JsUnGT1Kt444bhvMP1CB05"><td data-page-node-id="yOEbdLL3BKY4LoB2x5oLTU">R-16</td><td data-page-node-id="glKclQCRj7yBCYvC4U59b3">环境</td><td data-page-node-id="X9Z9eh5b5umFkLexa2CGG7">海洋深度随局内时间增加而增加</td><td data-page-node-id="RAttCAWpv8czKgft6PzyNL"><span class="tag p1" data-page-node-id="e7Y1A60LiBGUVb689ihe5L">P1</span></td></tr>
+    <tr data-page-node-id="ghJv4m3qrcgWkDmiCFTB0o"><td data-page-node-id="ifgvkNC7QgQc1heELPPE4r">R-17</td><td data-page-node-id="dYdLi838BXmpmgsCsUjBt6">选角</td><td data-page-node-id="qUt1nlGKY1jEkUfeFTQfGM">选鱼界面为大量方框网格，每格一种鱼</td><td data-page-node-id="SJTS7OrqXJVpE2sFqK09ch"><span class="tag p0" data-page-node-id="6PogA7B4YeCX4wdtUcgLGD">P0</span></td></tr>
+    <tr data-page-node-id="ZS60IiO5ZsLk8b9HnTiwsl"><td data-page-node-id="S4XoK0SktHuyLetB1B4KWe">R-18</td><td data-page-node-id="coq5sXsfiRwU9wR1JDFQMA">选角</td><td data-page-node-id="g52BGHTnWVGgjTlx8BAZB6">每局开局赠送一条初始鱼（3 选 1 的免费鱼）</td><td data-page-node-id="67gDxrLPCu4Hl8zooVfUDF"><span class="tag p0" data-page-node-id="1wD6BPDt3SEevW4FTAhhYe">P0</span></td></tr>
+    <tr data-page-node-id="4TsLKtD6WpNDUkyeYrI8El"><td data-page-node-id="IlMlWIkIajj2iBTXV1W2wQ">R-19</td><td data-page-node-id="JUW2AZQyCmFMNFn3rBtWfy">解锁</td><td data-page-node-id="Oms6WbihzNxiX4mH3zvDil">初始 3 种鱼直接可用：新月鱼、石头鱼、螳螂虾</td><td data-page-node-id="B50LF8irLCOm9HAJKnQeHY"><span class="tag p0" data-page-node-id="4u2Ybu0BhIr4XZhWDafBLI">P0</span></td></tr>
+    <tr data-page-node-id="E13Bg6QMGCGPKwN2Y1nLUv"><td data-page-node-id="erNpNskFtKHZqC37SEEBDU">R-20</td><td data-page-node-id="vuBbpbjgox4r83u0zVswaF">解锁</td><td data-page-node-id="XoFyUzeYa8fBsy6dqVtxHD">其余常规鱼需击杀该鱼种 100 只解锁</td><td data-page-node-id="kfC4AnnpskBigaZMXPkVCf"><span class="tag p0" data-page-node-id="B8NMcuhbmB95SBAseudWVa">P0</span></td></tr>
+    <tr data-page-node-id="pRzcTYWkVvwpDKeifRZ2Tv"><td data-page-node-id="f0Ee18olSZplE3GuS3YE4W">R-21</td><td data-page-node-id="FAB8kQ3wsGZ1zNFpJx0r2M">解锁</td><td data-page-node-id="griR9O6jr6Pkg1MQYRUXvm">超凡鱼需击杀该鱼种 10,000 只解锁，且玩家 100 级后才开始刷新</td><td data-page-node-id="qhCcaYNFad8KiExYXCkbJF"><span class="tag p0" data-page-node-id="H2H3QhbTH06GEtIk9O7JAo">P0</span></td></tr>
+    <tr data-page-node-id="GkFxkE438AR9lkAxzk6Fha"><td data-page-node-id="JGRLnSW7jppEn3ItRRoLiy">R-22</td><td data-page-node-id="fM76sy6qpkzIgjiS7cwW7C">Boss</td><td data-page-node-id="l6jCFUc1MTpiFKOlrumCIo">玩家达到 300 级时刷新泰坦级 Boss「核能巨兽」，出场即 300 级</td><td data-page-node-id="XHg8rGQtGDHiVPchbTWbnh"><span class="tag p0" data-page-node-id="Yt0cWRAxmM0RdBmcqjw5Bg">P0</span></td></tr>
+    <tr data-page-node-id="zZcvfY5nmCFQv44L3GbRgd"><td data-page-node-id="Bzih9P2QiJLPQRDpjX6ikW">R-23</td><td data-page-node-id="KhsbfH859bY6Zt4vp1tUm7">Boss</td><td data-page-node-id="9fl2U6UsHHLTMgVhbOhzcj">Boss 普攻约 300（基础攻击），基础血量 2000，基础防御 50</td><td data-page-node-id="1y9lvqa8Hp1llGrv7ocHo0"><span class="tag p0" data-page-node-id="t89lEwsxUipZ7pzMgSpEEB">P0</span></td></tr>
+    <tr data-page-node-id="FsHy8enSYCiFlb8n9FMxYi"><td data-page-node-id="aWKOrseiPgQTMQqmXcLAFW">R-24</td><td data-page-node-id="E4WbIbNWDzqzXiZ5ZZMK0e">Boss</td><td data-page-node-id="KAWGTSqGiwzhS0EHkJRqYw">Boss 技能「粒子吐息」：直线蓝色光束射至屏幕尽头，路径上所有生物受到无视防御的伤害</td><td data-page-node-id="m8UU0M6eIY0NqmfDr54npH"><span class="tag p0" data-page-node-id="g5a6f7JRU9aZ2Nzz5oPmTu">P0</span></td></tr>
+    <tr data-page-node-id="NQH1X7lGehsbP9DcG2T2eB"><td data-page-node-id="GmyN1fmxM4NcvzrZcCABdO">R-25</td><td data-page-node-id="07k0WJr2Nh8K0VTmBLoYuQ">通关</td><td data-page-node-id="BSuRy9TCF5oHI5BwHhQJz8">击败 Boss 清除全部污染，通关；通关获得称号「深海之王」</td><td data-page-node-id="FmN0hqxqiVMwDXHXssfSev"><span class="tag p0" data-page-node-id="BvhC6kNbhI7Y92hB6EgiqF">P0</span></td></tr>
+    <tr data-page-node-id="FND5Qf53kdDmmGgYZccExu"><td data-page-node-id="zfixe0rsWK2XvKSXovmG4v">R-26</td><td data-page-node-id="lhKUKSsBEvdsL2bo1EAuH1">解锁</td><td data-page-node-id="7AUwUFvs1VtAExF346AcIR">Boss 不可通过击杀次数解锁，仅作为敌人存在</td><td data-page-node-id="LOtwMCAF7B0GMnIkCRbT3y"><span class="tag p0" data-page-node-id="6CISRkUeJqoyzvbNcd6X5a">P0</span></td></tr>
+    <tr data-page-node-id="mxRCVWz5tvoHaErvCEPZ4F"><td data-page-node-id="M6r948v5NeljOExqlmWoli">R-27</td><td data-page-node-id="DnUTMiVoynDuXosfEOwoDx">鱼种</td><td data-page-node-id="rC4KnEAEB1kDLdHIThY94E">常规鱼 15 种、超凡鱼 7 种，各带独立数值与攻击方式（详见 5.3）</td><td data-page-node-id="3J634GRRcztCT9hOMfYC5C"><span class="tag p0" data-page-node-id="dDpE1BOfWIwn1KzmzehV6w">P0</span></td></tr>
+    <tr data-page-node-id="JKPFDOcMjtkXGYlNfF3xpG"><td data-page-node-id="Lu59Hp7qDXhBgCskmo7FzD">R-28</td><td data-page-node-id="z73GeLIUOPyQsOaNbHVspm">鱼种</td><td data-page-node-id="TEYtXcSHRzySu9X3QC0Ga8">特殊机制鱼：电鳐（麻痹 2 秒 + 10×等级额外伤害）、海蛇（中毒 10 秒，每秒 8×等级）、金枪鱼（挥砍长剑而非撕咬）、帝王蟹、玳瑁海龟等</td><td data-page-node-id="Y85F3TfHZpXXADzfKPR0dQ"><span class="tag p0" data-page-node-id="GA6Jn3ZAYL8DYMOLRtlrto">P0</span></td></tr>
+    <tr data-page-node-id="qeQHABGwWDu5xkTDyqSVHD"><td data-page-node-id="gPBTTWe3zMFUt9ounQVy1d">R-29</td><td data-page-node-id="NmmkmP1aVRAGQd1hKMFihn">鱼种</td><td data-page-node-id="hn2fcobPnwvBTfbGCvLWju">所有敌鱼均为肉食性（会主动攻击玩家）</td><td data-page-node-id="ODHxS0p8Lk0561oJq9QIEw"><span class="tag p1" data-page-node-id="N2K2nabbFXPl0mmFRWZnX1">P1</span></td></tr>
+    <tr data-page-node-id="Myfga1DTnFQ37IyRxI7zoJ"><td data-page-node-id="dB5pPrhrLBfRucyFfnlOnF">R-30</td><td data-page-node-id="QkhFHqM0VBDBdQlCEcIJEH">技术</td><td data-page-node-id="7tY6QCKfj8kRsBMiwq0OZT">以微信小程序 / 小游戏形态实现，需可上线运营</td><td data-page-node-id="WWSBTMbO5cGlHcBGUsfDDV"><span class="tag p0" data-page-node-id="5h9BgCvaTTZ0zK4196GnHD">P0</span></td></tr>
+  </table>
+  </div>
+
+  <h3 id="s2-2" data-page-node-id="CxMTtklZ6Nx5w6d2G5oXOY">2.2 冲突与歧义裁定</h3>
+  <p data-page-node-id="WwD7reZ2eucjUKq74YUgGV">下表逐条给出裁定结果。裁定原则：<b data-page-node-id="aqLdasHyxcui78amKKKDZB">后文更具体的描述优先</b>，<b data-page-node-id="1tH0HI0zrDddiFePJGkd7S">可玩性优先</b>，并尽量保留原始数值意图。</p>
+  <div class="scroll" data-page-node-id="yFvsxOm7lLi9xxsD6TMb2o">
+  <table data-page-node-id="dseOOttjiIlczfpXGoSX06">
+    <tr data-page-node-id="GS4XPzISqn9ZA8F30dlkPw"><th style="width:44px" data-page-node-id="sQcKLGP9w0Jhta7MfAApCC">#</th><th style="width:120px" data-page-node-id="folYCeU9oPspcz4m3TCFly">冲突点</th><th data-page-node-id="s2JBja3Yx9R0C8zIajYNIz">原始描述</th><th style="width:150px" data-page-node-id="5aCVDpw9SlYmeJMrV7MSTU">裁定</th><th data-page-node-id="WYilG5vr4k7QptBHH3aR9v">理由</th></tr>
+    <tr data-page-node-id="xY868WybZBVTwvWanCevVS"><td data-page-node-id="lozNKOcOD9u6zarBbQ2DH9">1</td><td data-page-node-id="kSvE9iuGLIUXfr6wFyO8wZ">Boss 攻击力</td><td data-page-node-id="Q7LInohssRaXVcQSXNa6Yj">「普攻攻击力 300」／「基础力量 388」</td><td data-page-node-id="30j6BRKiv02CN5jDZev0XE">基础攻击 = <b data-page-node-id="p3PhfAxozM58vBsTyOr06K">388</b>；300 作为早期草案弃用</td><td data-page-node-id="pJ8fc1zj7p9glWmHq3cAHl">后文完整面板更具体，且 388 与遗迹数值 338 同源</td></tr>
+    <tr data-page-node-id="WC758zLIcz2rKOHSiSEJOz"><td data-page-node-id="1xni1tAceNoOmgVqAptU92">2</td><td data-page-node-id="SHeSB6CB8s9XqQ4VHW5TJx">Boss 血量</td><td data-page-node-id="uDWLCf1Qaf9NFpIzRrxkm7">「基础血量 2000」／「基础血量 2324」</td><td data-page-node-id="BXKwDTH1CGTrq4Ni5mMu3E">基础血量 = <b data-page-node-id="oMstHdfHKwCENEGNGIoD8o">2324</b></td><td data-page-node-id="GVDxRCIY5YXc5u1zvp1q19">2324 在两处（面板 + 遗迹）复现，2000 为取整草案</td></tr>
+    <tr data-page-node-id="mCGoTdTODEOvMtuqLUEHN7"><td data-page-node-id="M0UoWLy32EZNWxXbM2E9xs">3</td><td data-page-node-id="j3K0j8zOzZhpwMGcjIDyBn">Boss 防御</td><td data-page-node-id="nV8RCefhYgn7bkV8zEq3yY">「基础防御 50」／遗迹数值 150</td><td data-page-node-id="MPm31WfvuBdq5TBx7pD7UP">实际防御 = <b data-page-node-id="zU4pTNdQDsibCbHmxHDLVT">50</b>；150 为遗迹记录的"标称值"</td><td data-page-node-id="TH6wH0bECUqEgICl11szhz">保留 50 作为实战面板，150 进入叙事与继承公式</td></tr>
+    <tr data-page-node-id="GteHweSvXYvuTSY0aNIa3r"><td data-page-node-id="gcNVwfJkbW5SoPwxH9sFRG">4</td><td data-page-node-id="ND931aGHfbqUpRGPXD5Ax1">遗迹数值含义</td><td data-page-node-id="SOvPRwSjtNqnf7gEFvwtAv">「解锁后分别获得最终 Boss 的三个属性」</td><td data-page-node-id="juvESc5g4mO5C0x84zoPBP">每个遗迹解锁 = 揭示 Boss 面板 + 玩家<b data-page-node-id="7POzFKtHhLLQE8WEUE1HUp">继承该属性 10%</b></td><td data-page-node-id="e7OS3TQmXzSUZCERrCboji">直接获得全量属性（2324 血）会瞬间破坏平衡；10% 为可调参数 <code data-page-node-id="PxCZ6BLK6zPtDPJux06CHv">relicInheritRate</code></td></tr>
+    <tr data-page-node-id="nCaKx1kQsFGCKMmHKKotgX"><td data-page-node-id="0K7xtEUkNDLrTDdXqHi5oD">5</td><td data-page-node-id="m3GYG9fijVdIxJoBpV0CgG">「×等级」伤害</td><td data-page-node-id="UuJeSgSFIYsLCEMcdKUF8c">「10 基础伤害乘等级」「800 基础伤害成等级」</td><td data-page-node-id="lVH5k5qcp0OXZH0ew6RUfz">统一实现为 <b data-page-node-id="uqvjUOKVcIrPGoGLAMZvhf">× 等级系数 λ(L)</b>，λ(L)=1+0.03×(L−1)</td><td data-page-node-id="kC9AH98qIIwVQ7bCBaAzxC">字面 800×300=240000 会击穿全部数值体系；保留"随等级线性增强"的意图</td></tr>
+    <tr data-page-node-id="SD1OX0WYmoW2GItXOVlHQq"><td data-page-node-id="jZksrvzua66DRWJfNdPE0k">6</td><td data-page-node-id="q6YNmFHq8fuMsUswpSdRfz">Boss 吐息强度</td><td data-page-node-id="ITp51GJJGVRSwAn0UGztPq">「无视防御，基础伤害 800」</td><td data-page-node-id="e1wRD9Iz81ZeIJhb87SN2U">吐息伤害 = 800×λ(300) ≈ <b data-page-node-id="hXyAe2QKXk33pIfMdf1Fo6">7976</b>，无视防御</td><td data-page-node-id="HuoM9iuiGZGMysX5sqxgl4">对绝大多数鱼为一击必杀，仅蓝鲸可硬扛一次——设计上要求"必须走位"，符合 Boss 定位</td></tr>
+    <tr data-page-node-id="Qjyg27XK57WVlkoZHsZGPN"><td data-page-node-id="g5M3JuigFh5j3kfHQZwP3E">7</td><td data-page-node-id="Oj78sZWV5PfnGV8qj3OOHD">经验曲线可行性</td><td data-page-node-id="oAKqUzDqkscnnLBfyL3ao3">100 / 1000×下等级 / 10000×下等级</td><td data-page-node-id="rveH6x3QxNFQxAqRgScBug">保留为「方案 A 原始曲线」，另提供「方案 B 推荐曲线」上线</td><td data-page-node-id="OEjOxzWHrvqnwFxYKYFDBP">方案 A 升到 300 级累计需 <b data-page-node-id="DHGHr1f1KOn4qR47XnT2j7">2.65 亿</b>经验，单局不可能达成（详见 5.2）</td></tr>
+    <tr data-page-node-id="vuXqzYmQF8rLmTYWR7UOof"><td data-page-node-id="1hMNgD1fm1YfFwMGu7nHQP">8</td><td data-page-node-id="FYqfZUlbOJNvTgvkJeCh16">鱼种命名缺失</td><td data-page-node-id="amtuaEAHQFsAsZfz5mLPyW">数据中出现「攻击 132/血 573/防 8」「攻击 58/血 437/防 2」两条无名鱼</td><td data-page-node-id="odDv7jt5JNT1ZJWttw2GNU">暂命名为 <b data-page-node-id="fUYuyJwAnKNFbGW6wUowSX">剑鱼</b>、<b data-page-node-id="awKZ6SMYkGKW2shEqL7xlE">海马</b></td><td data-page-node-id="B44X4HJBmaKuEWaolw5yyF">数值特征匹配（剑鱼高攻低防、海马低攻低防）；待策划确认</td></tr>
+    <tr data-page-node-id="2w80Hzpi4sYRwvFn2IRYo2"><td data-page-node-id="0YVzK90itiFeSaTnFP5JRD">9</td><td data-page-node-id="tRsUMO2n3NgtRCGF1CVPwg">超凡鱼防御缺失</td><td data-page-node-id="39MET2FukqSBJQ2M4LVyHn">房角石只有攻击 137、血量 784</td><td data-page-node-id="IN2yMEwqsz3B6kWQKkVWqR">防御暂定 <b data-page-node-id="5GFGGz0Bz3WwQ0IpyMqDuZ">10</b></td><td data-page-node-id="q0lNUniQVTSiZfd6rorVG3">按同阶超凡鱼防御区间（3–23）取中低位，避免与邓氏鱼 23 重叠</td></tr>
+    <tr data-page-node-id="6aNVOhyGFw8C1NMkEXLJrD"><td data-page-node-id="5rIpSoJcReJFEGRxAt6sLD">10</td><td data-page-node-id="ohAN967EM9Lq0IhK8tCvxM">水晶颜色差异</td><td data-page-node-id="VbVfiHXqDfSCp9eeMQqLbk">提到蓝 / 紫 / 金三色，但只说"至少提升一级"</td><td data-page-node-id="gNSE8pOnewRUbUPTRWDRFt">蓝 = +1 级、紫 = +2 级、金 = +3 级</td><td data-page-node-id="4t7GheXs5CqBFSZStMOtXr">颜色若无差异则失去意义；"至少"一词为分级留出空间</td></tr>
+    <tr data-page-node-id="zYbASx98DHNtAgtfRoMuIR"><td data-page-node-id="T8XdYHBAypgWCtxDi8UNsG">11</td><td data-page-node-id="8Wy7bd2rGCeRiWMVEBkOfl">等级上限</td><td data-page-node-id="rNXXSIryPfWDziICZ03CZG">「游戏级最高上限为 00 级」</td><td data-page-node-id="Al3nr1jB1TUQVZ9QKiLK6q">上限 = <b data-page-node-id="qL10XX3JJ2oZDXDcyXaRCw">300</b></td><td data-page-node-id="NmtFyHNK8Oe0mvxCa9b1Gy">与 Boss 出场等级一致</td></tr>
+    <tr data-page-node-id="IksAdgMiHFlEwCrZEwkRiP"><td data-page-node-id="Df80GiiJNG8Mi6R04LJD13">12</td><td data-page-node-id="sNIYCWgZyUfQQzgA3QOhyK">平台形态</td><td data-page-node-id="UFFYpBSMbhrSu98cWk9CIF">「微信小程序的游戏」</td><td data-page-node-id="SSTi276MCG4iUB7StA38Ut">按 <b data-page-node-id="MDO7WS7vSGpdHsRM1Tandl">微信小游戏</b>（Minigame）立项</td><td data-page-node-id="rzG5RGIBSBdH3gDaFEzN9Y">小程序无法满足实时战斗渲染；小游戏为微信官方的游戏形态</td></tr>
+    <tr data-page-node-id="rG0p3TstjBgvnlPQbnv89o"><td data-page-node-id="FZmzElVPp7qHrAeSQkSMN3">13</td><td data-page-node-id="gqg7frmeiPOXt0TESDlrb9">初始鱼数量</td><td data-page-node-id="0jFlvvVMHvmKq5KWHb6jKv">「每局先给一个初始鱼」＋「3 种基础鱼开局直接获得」</td><td data-page-node-id="57LkFBM4dHTIPWgvJocjgP">3 种基础鱼<b data-page-node-id="4aPHo0aB4DOdAR9beE0udL">永久解锁</b>，每局开局从可用鱼中 1 选 1</td><td data-page-node-id="P66vrHYXBr6AsryiBhZZdZ">两者并不矛盾，合并为"免费池 + 每局单选"</td></tr>
+  </table>
+  </div>
+
+  <h3 id="s2-3" data-page-node-id="pSHZN4JBnMzvzeec5CanPY">2.3 待确认清单</h3>
+  <div class="callout warn" data-page-node-id="zWd7YTsz862kMxTgYFOq9b">
+    <b data-page-node-id="KqFnOV8CMUwF15TlfcJi8a">以下 5 项需策划最终拍板，不阻塞开发（已有默认值）：</b>
+    <ul style="margin-bottom:0" data-page-node-id="IeCiGMlD5tswLg3vQaO8QT">
+      <li data-page-node-id="UYDflJjTWxWdM1GFgjaLi8">剑鱼、海马的真实鱼种名称（现为占位命名）。</li>
+      <li data-page-node-id="zUWwu8dByT3xrSqaVLAeTI">房角石基础防御的准确值（现暂定 10）。</li>
+      <li data-page-node-id="gaNsDDT64JopjCCtsZb5SJ">「读针海蝎」应为「板足鲎 / 巨型海蝎」，是否按此定名。</li>
+      <li data-page-node-id="spIxS8ddMm2YnCrNpZ43uB">经验曲线是否接受方案 B（否则单局无法到达 300 级）。</li>
+      <li data-page-node-id="xPc9mir6j7dsCbfrsVclt1">遗迹继承比例是否取 10%，或改为"减益 Boss"（如每遗迹使 Boss 攻击 −10%）。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= 3 ================= -->
+<section id="s3" data-page-node-id="bONoUfHt24rO2K9OmTx7TE">
+  <h2 data-page-node-id="1L0QKcINgZRHu3RQDAo3z5"><span class="no" data-page-node-id="pyOZeuwsoFWgLbz8S22gjw">叁</span>世界观与叙事</h2>
+
+  <p data-page-node-id="PlE2hze4fn9ZvfJ1KKSqqk">宇宙中的每一片海都有意志。它们不是神，更像一种极其缓慢、极其固执的集体意识——水记得一切，鱼群是它的神经末梢。当一个星球的海被污染到"记忆开始坏死"，海之意志会从自己的鱼群中选出一具身体，投放进去，让它吃，让它长，让它最终撕开污染源。</p>
+
+  <h3 data-page-node-id="jyuLSvQAjq9PscOKd79pku">第一海域：地球 · 死海回响</h3>
+  <p data-page-node-id="dxgin8mi554qNGmRr31MA3">地球的海是海之意志最古老的记忆载体，也是最脏的一片。工业废料、塑料层、核废水的沉积物在海床上结成一层会呼吸的黑色壳，壳下孕育出了不属于任何进化树的东西——<b class="hl" data-page-node-id="2alBu2166LFrOHCvPMsIEN">核能巨兽</b>。它曾经是一头鲸，被污染改写成了一台会游泳的反应堆。</p>
+
+  <div class="scroll" data-page-node-id="7AR4PaRiOoPHeLFuOqkZaW">
+  <table data-page-node-id="38guujphHUKGTEm6UdtCWP">
+    <tr data-page-node-id="9lXX1ACHZNHzZHJZUojylW"><th style="width:130px" data-page-node-id="SaNSAG8RwdXef0CBTr24jt">名词</th><th data-page-node-id="HpAy6ZF5NBJ3iN0exnQ0vx">设定</th><th style="width:150px" data-page-node-id="5GstBqM2C4rzfechlKzhDj">玩法映射</th></tr>
+    <tr data-page-node-id="CBprdnm4PX9ATPtrPoyAKf"><td data-page-node-id="2IcoaWCykCzE8mHIe2SNKs">海的意志</td><td data-page-node-id="HD7cgc64iEpajVParArloQ">沉默的委托者，只在开局与通关时发声，语气古老、不带情绪</td><td data-page-node-id="75emtfFBkCAQSdKTC0W2XF">开场旁白 / 结算旁白</td></tr>
+    <tr data-page-node-id="XyzGzlhIpjUELRYhQutp8a"><td data-page-node-id="B2YU8Kj4RwHtYm7k8PDKAY">污染度</td><td data-page-node-id="gBcFsNpGjfjKPtjJMgku4D">海域被侵蚀的百分比，随时间缓慢上升，深海更快</td><td data-page-node-id="ICrCeD6cVeCvOhRgQAk5nV">HUD 右上角涨潮条；越高刷怪越凶</td></tr>
+    <tr data-page-node-id="yd3n8dPBceJ9qHX789QziD"><td data-page-node-id="Qp0Btbio2sEwrZkiBbXYOL">水晶</td><td data-page-node-id="77LWY1JAnrA9GtPxqDBukp">海之意志凝结的记忆碎片，蓝/紫/金对应纯度</td><td data-page-node-id="s7xLazxyOcIc8EL1GPeacW">水晶洞补给点，直接跃升等级</td></tr>
+    <tr data-page-node-id="QRawnZCb9YlqzHcvTs8WGT"><td data-page-node-id="aU69kMGjfwbUwvCTVpQu3E">遗迹与存储模块</td><td data-page-node-id="Pyh4ai3vr3USgshHdEu6ei">上一个文明留下的数据中心，记录着核能巨兽的原始参数</td><td data-page-node-id="ejwAlk7U1LyHiWgwjGLFCj">解锁后揭示 Boss 面板并继承属性</td></tr>
+    <tr data-page-node-id="ON7QzwyYyzwmA3OzrRsErI"><td data-page-node-id="G5zHVa6qtcghfxTqTKJvKv">地底海</td><td data-page-node-id="Yh7jBNb9hfYs0sEphspbD6">海床之下的暗流空洞，污染沉积最厚的地方</td><td data-page-node-id="Y9BvqSM7jgR85ag99MOT69">高等级区，鱼更强，水晶所在</td></tr>
+    <tr data-page-node-id="iOAq59Zu0tbhIHkaADlchB"><td data-page-node-id="rRTjnguDe6rswwrT7UTq7n">核能巨兽</td><td data-page-node-id="Ugt1olHNYSlszbvPCV29CW">泰坦级污染体，胸腔里悬着一颗蓝色核心，吐息即泄漏</td><td data-page-node-id="yxR3Epre77Tfn7gyqXkfpi">最终 Boss，背部核心为弱点</td></tr>
+    <tr data-page-node-id="BZvwq9wy9aFb1bEJHAHzJ1"><td data-page-node-id="boJVSobv2ObBRxAueoZrqR">深海之王</td><td data-page-node-id="ImVCTBbDdIxtxcO2DxuItN">海之意志授予的称号，唯一、不可重复获取</td><td data-page-node-id="3YFZlqbIoaYDfhItFLz84x">通关奖励，可用于分享与主页展示</td></tr>
+  </table>
+  </div>
+
+  <h3 data-page-node-id="FSqHX0jGGE2XztY1wcV7TU">叙事节奏（不超过 4 段文本，不打断战斗）</h3>
+  <ol data-page-node-id="Fkdmj4FATsdG2oPtsAF9Ba">
+    <li data-page-node-id="4isL6ouAn77Dw9jkP7f7m8"><b data-page-node-id="KKV3M1PfQwyb9omjLKuNV0">开场（3 秒）</b>：黑屏，海水声。"海记得一切。现在它忘了。"→ 玩家鱼入场。</li>
+    <li data-page-node-id="24QhQSvTZfqO3igqkRiERz"><b data-page-node-id="8oACF78AyMrKfXxGeMpNA7">30 级（一行字）</b>："你开始变长了。海在把更多的自己交给你。"</li>
+    <li data-page-node-id="fT75D9vQADi0hHTpEiJv5B"><b data-page-node-id="bD205cgDdDSDSOEKTcYF9J">100 级（一行字）</b>："远古的骨头醒了。它们也饿。"（提示超凡鱼开始刷新）</li>
+    <li data-page-node-id="EUF4FzOLKJkKWbF9EF6I9m"><b data-page-node-id="LrQ3mIkKjov7AvddVCrkNB">300 级（Boss 登场）</b>：屏幕震动、蓝色核心亮起——"那不是鱼。那是海的伤口。"</li>
+  </ol>
+  <p data-page-node-id="8amAno6WHTTdDu238wGnv0"><small class="note" data-page-node-id="m5QfpyvTVjEPjx2oplDK2M">叙事原则：单局内文本总量控制在 120 字以内，全部为单行浮层，不弹窗、不暂停。</small></p>
+</section>
+
+<!-- ================= 4 ================= -->
+<section id="s4" data-page-node-id="8oaY4pEj7PSygsaDU26w7b">
+  <h2 data-page-node-id="gsCLGKYsC6u6HhTDCzsE6C"><span class="no" data-page-node-id="f1B55TkA1UVVdxdoo0eB7w">肆</span>核心玩法系统</h2>
+
+  <h3 id="s4-1" data-page-node-id="Cc4ggasnxh9JIYTTAZHHiG">4.1 视角与操作</h3>
+  <p data-page-node-id="cQiUc1UEzaqDDYMCDif7BV">固定横版侧视，摄像机跟随玩家鱼，允许横向自由游动、纵向在"海面—水下—地底"三段空间内下潜上浮。设计分辨率 <b data-page-node-id="k3fP41U4gbs03aSw7IjmgB">1334×750</b>，横屏，适配 16:9 ~ 21:9 全区间（用 SafeArea 保护刘海区）。</p>
+
+  <div class="scroll" data-page-node-id="S6o6HiDcgFsFS5tQNUyebC">
+  <table data-page-node-id="8ZDmd0XDnDhFnz2MAeg4Ta">
+    <tr data-page-node-id="54tVlgdR3ATGmxY8m2fn5Q"><th style="width:120px" data-page-node-id="HbTdRsxP3eBxv8lO2nWL7Z">操作</th><th style="width:200px" data-page-node-id="78uq8FQXVEtDrCFteTSKZR">输入方式</th><th data-page-node-id="7ltnKlrkwAaBlNyidB5j4B">行为</th></tr>
+    <tr data-page-node-id="1OGUbpZNwK9dtCiKNeJMO0"><td data-page-node-id="ZDatClHP8vuLZPYBpfHdyf">游动</td><td data-page-node-id="dmhaCk7ADB1L7lBCVUdSLG">左半屏虚拟摇杆</td><td data-page-node-id="zgEuveBV7AU442BpA5bI2M">8 向游动，速度受体型影响（越大略慢），无惯性惩罚</td></tr>
+    <tr data-page-node-id="pkBCmHLMcCQ1zK8r27Xdr3"><td data-page-node-id="xAuf9UXpk3Uw47oEvHM6nN">撕咬 / 普攻</td><td data-page-node-id="TGDvlXcsJ4rzDyBIQpt6wC">自动</td><td data-page-node-id="Wq0ZVStARGA8HZDRbBAXgP">朝向前方扇形 90° 内最近目标自动攻击，按鱼种攻速触发，无需按键</td></tr>
+    <tr data-page-node-id="WoZXvXf1vxCd6z0TW9zoHJ"><td data-page-node-id="7eqJaBbWkAiYGaiVCMM9Pp">技能</td><td data-page-node-id="azc0aRUFdyF0JsfKCRBcPB">右半屏技能键</td><td data-page-node-id="5FhCb0kj06JvmDfCBEBVDf">鱼种专属技能（电击 / 毒牙 / 挥砍 / 声呐…），有 CD</td></tr>
+    <tr data-page-node-id="q47272QVbHnT0olbrTgv4l"><td data-page-node-id="zs0jDQZPFy5xK8rkCtMu0A">冲刺</td><td data-page-node-id="8lJuDm6FZPkExNBWzLDrCE">右半屏冲刺键</td><td data-page-node-id="6adNEOhIiTNwpcjTmK2nz9">0.25 秒高速位移 + <b data-page-node-id="fnMKJc7EpgET7nFXUDdA9D">0.3 秒无敌帧</b>，CD 2 秒。核心躲避手段</td></tr>
+    <tr data-page-node-id="AgqulFwDxfFVmobjGQY1th"><td data-page-node-id="da9uV6yRJYmcZiL1IcOHFC">跃出水面</td><td data-page-node-id="RwGusUnbXeYskFzwXzxk5v">靠近海面时摇杆上推</td><td data-page-node-id="FG4ghKDz3GDqjlc2Mi6VeO">跃出水面可落到浮冰上；冰上无水流，移速降至 35%</td></tr>
+  </table>
+  </div>
+
+  <p data-page-node-id="DmPeJFqfaAV4wD2LAjtx4N"><b data-page-node-id="aY2UZO5fSdwhubZ6JVrUcp">设计意图：</b>把小游戏的输入复杂度压到"一个摇杆 + 两个键"。普攻自动化让玩家把注意力全部放在<b data-page-node-id="HoW1sThCcbQX6EGdu3iX6K">走位与地形</b>上，因为本作的死亡几乎都来自"没躲开"而不是"没打够"。</p>
+
+  <h3 id="s4-2" data-page-node-id="zYxNzjAWHVY4ffU3zTFNb1">4.2 战斗与伤害</h3>
+  <p data-page-node-id="Anxs4SzEKI3luUFAmgiiI5">所有伤害走同一条公式，保证任何鱼、任何技能都能被统一平衡（公式与参数见 5.1）。关键规则：</p>
+  <ul data-page-node-id="whd8Fdf5WmxucPNV5F7f0M">
+    <li data-page-node-id="kx0o0YrXeIlCLEZdsqYes8"><b data-page-node-id="T74qNVmhOfgHopBMjNh1bo">防御是减伤率而非减法</b>：<code data-page-node-id="oRmX1ve7Lp40rjNEnq0zRZ">减伤 = DEF/(DEF+120)</code>，防御再高也不会免疫，避免"防御 23 的无敌鱼"。</li>
+    <li data-page-node-id="EnhqDNDzX6xERxRIwDFcRR"><b data-page-node-id="o8HKjmIKHCxYzleZfPP8Fr">「无视防御」仅 Boss 吐息与剑鱼穿刺拥有</b>，是稀缺标签，命中即大量掉血。</li>
+    <li data-page-node-id="ULyYEE0W4tfeWFi7UJvow7"><b data-page-node-id="wijrazMwPQNIudzqxPPCBM">状态效果三件套</b>：麻痹（停止行动 2 秒）、中毒（每秒 8×λ，可刷新时长）、破甲（防御 −30%，3 秒）。</li>
+    <li data-page-node-id="GRYCbxpB5hPP0kZTFmyNGQ"><b data-page-node-id="ElsHYAOrORtgYnJqdGIK2F">受击反馈</b>：白闪 0.08s + 击退 40px + 飘字 + 低频震屏（仅重击），不做红色血液，符合审核要求。</li>
+    <li data-page-node-id="jmJGvVKxjfcLMgmD4CQVLl"><b data-page-node-id="ybi3eOkIKR7RSkozux3LOq">敌我同源</b>：敌人使用与玩家完全相同的数值与技能系统，只是 AI 驱动，便于"击杀同类 100 只解锁"的可信度。</li>
+  </ul>
+
+  <h3 id="s4-3" data-page-node-id="v2Lrdnme8dFJIDjylEEocJ">4.3 成长与形态进化</h3>
+  <p data-page-node-id="coNycZtE4CaEPWHl6mkxhE">这是本作最核心的"爽点系统"，也是内存优化的关键设计：<b data-page-node-id="tSR6kQA4hq74obczOThMDe">不为等级段生产新美术资源，只改缩放与着色</b>。</p>
+
+  <div class="scroll" data-page-node-id="pqlHGOHEeCeJJWdBaRAXeB">
+  <table data-page-node-id="NP4WKWuClbLWMWyLVmg2Vu">
+    <tr data-page-node-id="HaMBrFGpejQosLIV1umxaB"><th style="width:110px" data-page-node-id="8WSetxSE4P86CHmk3yMFat">阶段</th><th style="width:80px" data-page-node-id="ra3u2erLNhmLWOe2DLSIgX">等级段</th><th style="width:150px" data-page-node-id="odLxFBhU6EwKcNFGsNeErQ">玩家视觉</th><th style="width:120px" data-page-node-id="Qdok3zDmAaWk5kRageHEO5">环境鱼缩放</th><th style="width:100px" data-page-node-id="fIqaGfnkvX9JEe41rd0LFH">同屏鱼上限</th><th data-page-node-id="qBVLMMxVySQJjREHclc5z2">表现说明</th></tr>
+    <tr data-page-node-id="u1b1cD7OtGH8Pv0MiYvetW"><td data-page-node-id="rm3Q7876XSp9Os2fhYkRrz">幼体</td><td data-page-node-id="yjzGL78lXwccdcAd4MGsG7">1–49</td><td data-page-node-id="MxFDL2HnHPs8yIcF188nxH">基准 1.00，短而圆</td><td data-page-node-id="zROR7agnshP93jwRMwPOBX">1.00</td><td data-page-node-id="hVI6LinM3esFAhmXfBj8be">32</td><td data-page-node-id="BLcpQnQdnq1rTGX5OTvJEx">起点，鱼鳍偏软，无光效</td></tr>
+    <tr data-page-node-id="ufhIcnTRx6UKvODSqpc2gp"><td data-page-node-id="GjRGXCyyoNqHuBEHcNMwL3">成体</td><td data-page-node-id="cdlQW0OTmikrmEn1br19LO">50–99</td><td data-page-node-id="7V9gqzmmeApNpGDwnPxlZg">缩放 1.15，身长比 +10%</td><td data-page-node-id="Qode6gKD8XFtQ5EeCAiboC">0.85</td><td data-page-node-id="CHTDp6qIf0CmKiJ2OqB1DW">24</td><td data-page-node-id="2L1b7zDPEnSOmrUFQKaAuE">出现鳞片高光</td></tr>
+    <tr data-page-node-id="8w98Dpy4lD3DFK7Kb2RGih"><td data-page-node-id="DECjhM8weFPTSgkJ8Jq2jP">大型</td><td data-page-node-id="WLpkNAlmQ6e6mjXFzANeT1">100–199</td><td data-page-node-id="ktVqyIFuUbqcDHGo6MB31e">缩放 1.30，身长比 +18%</td><td data-page-node-id="CUkfhZkpdMsYvnCDTma3eo">0.75</td><td data-page-node-id="h6EaENKe0ITL8eFdKVzHds">20</td><td data-page-node-id="0sx4ncRACp8B8RzBXEI4lO">尾迹水流、细描边</td></tr>
+    <tr data-page-node-id="MYpUy8A3xRUa4dUMiKlIZB"><td data-page-node-id="TqLkf2lZRAHOuUSJv3TmvK">巨型</td><td data-page-node-id="XcxWg5QMaGC8qLg3xRz4qs">200–299</td><td data-page-node-id="pbRmSDkTtMh2T0PTyQSJtM">缩放 1.50，身长比 +26%</td><td data-page-node-id="rhDHClGqHQEi0FtajJuXOn">0.70</td><td data-page-node-id="fTacKztYWUGK93HgTkck1P">16</td><td data-page-node-id="BgchAeZQ5WlmSYuhFdmxPE">周身微粒、气泡拖尾</td></tr>
+    <tr data-page-node-id="D8wOMGwUihCiwlvwRHfUQn"><td data-page-node-id="65uBfGtzVaKC8PJ9BQB8ux">巅峰</td><td data-page-node-id="X02W29wyC4YCBWZdYwWLZT">300</td><td data-page-node-id="0HCMWc0vMLwwaI5JX7prip">缩放 1.70，身长比 +34%</td><td data-page-node-id="jVrS0OIow39CFpAYJMBma3">0.65</td><td data-page-node-id="BRj3pyf5uvVnJHAAsjXTXg">14</td><td data-page-node-id="p64dljkBDmU4OEHWntBq6j">金色描边 + 常驻光晕，专属待机动作</td></tr>
+  </table>
+  </div>
+
+  <div class="grid g2" data-page-node-id="DLd5Toit3FCyGqu2scUcIZ">
+    <div class="card" data-page-node-id="N9KFn5mD5GMZdHn6VWKzCk"><h5 data-page-node-id="8YL8mCKPdMnLPR74dCxvHZ">为什么"变长"而不是"变大"</h5><p data-page-node-id="LacSrNAR1uMO9tIEJvnECh">等比放大会让鱼变成"胖球"，横向拉长（X 轴 1.34，Y 轴 1.12）才有"修长、威风"的观感，同时碰撞箱增长有利于撕咬命中，玩法与美术方向一致。</p></div>
+    <div class="card" data-page-node-id="bE9HUlaackhfZ1r6lVtyR3"><h5 data-page-node-id="l5p6VWRpHkYiwfqYdQ6KDo">为什么环境鱼要缩小</h5><p data-page-node-id="yV7M9flZ9dG8x1rPseD2fq">一是体感上"我变强了"；二是工程上同屏实体数从 32 降到 14，drawcall 与动画开销同步下降，配合对象池可把峰值内存压到 250MB 以内。</p></div>
+  </div>
+
+  <h3 id="s4-4" data-page-node-id="vesHVlO840WMvc1MQOp0iI">4.4 解锁系统</h3>
+  <div class="scroll" data-page-node-id="tA2YxzT39tQU8Vjhe5xjBF">
+  <table data-page-node-id="B4vnc1zKTIFQ2ygPmi40rh">
+    <tr data-page-node-id="ifAitn42xhbw8XrlWR7Ao5"><th style="width:130px" data-page-node-id="G2aq59PFg9oA8Cck08tZAh">类别</th><th style="width:120px" data-page-node-id="DOYHfeMKhI2vIrbnZI8q3L">解锁条件</th><th style="width:120px" data-page-node-id="S7wtyE1AINTnQd5CXwPeGE">出现条件</th><th data-page-node-id="QFET2TC9snXLqDAh0Tee1x">说明</th></tr>
+    <tr data-page-node-id="BjmAZE7jXvnlXHtbRFS1sB"><td data-page-node-id="92NSWD9HS45UqgSHx871F0">基础鱼（3 种）</td><td data-page-node-id="rYw5O2CH8VhpEM89uSuFcT">永久解锁</td><td data-page-node-id="6xcauutkWbVdxsDACDkiP3">开局即可选</td><td data-page-node-id="IczqpznX44QK6UTl3gjA8c">新月鱼 / 石头鱼 / 螳螂虾，覆盖均衡、坦克、爆发三种手感</td></tr>
+    <tr data-page-node-id="XEIMaAsJoZ3rcBXQbpi5du"><td data-page-node-id="mYu1ggnkTMa6p5HxRaF4Zx">常规鱼（15 种）</td><td data-page-node-id="n86lS1hn5OrHdW65ZmLovX">击杀该鱼种 <b data-page-node-id="HiKlHAAw6Clyts1zGlGSSW">100 只</b></td><td data-page-node-id="2IfbDDlQ1LPuOWzIpcKcKD">1 级起刷新</td><td data-page-node-id="HPL4GCRSVEI5tGUlep43y8">进度全账号累计，跨局保留；选鱼格显示 <code data-page-node-id="JvymDvM6hNrUPczCD82Fya">37/100</code></td></tr>
+    <tr data-page-node-id="dsIIeEXjHBMYxaiuHqNvzg"><td data-page-node-id="y47gabkKvEKrmKaXUjMt7U">超凡鱼（7 种）</td><td data-page-node-id="7lsutibkxZ4mfUwGuGBCtJ">击杀该鱼种 <b data-page-node-id="pbDiH1PfKDnXulOoMyNVSt">10,000 只</b></td><td data-page-node-id="sQSgu1SkGKL4GNpyUI8ajC">玩家 <b data-page-node-id="33Bl8AnxgrEuNSwRcSx0Rb">100 级后</b>才开始刷新</td><td data-page-node-id="YXShMhDUpjADxpQ9WhH3Xz">数值显著更高，是长线留存的主要目标</td></tr>
+    <tr data-page-node-id="3pdeDFw792Nki48WqXH2Yo"><td data-page-node-id="Rk5zVXoiRfSApkc8hmXSDG">泰坦 Boss</td><td data-page-node-id="yicMAIdS5ECnBOvlSNkYuG">不可解锁</td><td data-page-node-id="NRvapkfFWkf8hRVmiCbclv">玩家 300 级刷新</td><td data-page-node-id="HZ0XTQ7tT9J5VuJ9Gs3aiO">仅作为敌人存在，反复击杀不产出任何解锁</td></tr>
+  </table>
+  </div>
+  <p data-page-node-id="Reh6rFOa7s18rSFSey3XWG"><b data-page-node-id="caWvE5gw9XXMZyMqX8cjwr">为什么是"杀同类"：</b>它把"图鉴收集"与"局内行为"绑在一起——玩家想要大白鲨，就必须在局内主动去找大白鲨打，而不是在菜单里刷货币。同时天然的难度阶梯：越强的鱼越难被击杀 100 次。</p>
+
+  <h3 id="s4-5" data-page-node-id="v1NRASlvXW1Oc7ol7gS0lr">4.5 环境交互</h3>
+
+  <h4 data-page-node-id="Q43t85VpfP4hEZsg0lb1uS">① 岩石与潜行</h4>
+  <p data-page-node-id="DWeWXXG9EgVTbAv7rCeB47">地图底部与中层散布可碰撞岩体。敌鱼 AI 使用「距离 + 视线射线」双条件感知：当玩家模型<b data-page-node-id="5WT0BHsQkoG7sXqAwBv7eP">被岩体完全遮挡</b>（射线被阻断且无部分露出），敌鱼立即丢失目标，转入巡逻状态，3 秒后在最后已知位置附近徘徊。</p>
+  <div class="callout" data-page-node-id="xoivuiMoyyoKOjUSIGY0Lf">
+    <b data-page-node-id="EbAOdzof5wxcnhf515yIj2">工程判定标准：</b>以玩家碰撞体四条边（上/下/前/后）向敌鱼发射 4 条射线，全部被岩体阻断才判定"完全遮挡"。部分露出仍会被发现——否则玩家会误以为"躲好了"却被打，体验割裂。
+  </div>
+
+  <h4 data-page-node-id="zwAE8YEMVUsAK9x6BgPWp5">② 水晶洞（地底海）</h4>
+  <ul data-page-node-id="C0ugPgql10FFp3ZqhiexJD">
+    <li data-page-node-id="WIEWFjy8fR2CyVBLM2D4zL">每局随机生成 <b data-page-node-id="P45WR5AOQad71ODJ7CfeA5">2–3 个洞口</b>，位于海床层，洞下通道<b data-page-node-id="9MpRvBeo23HmZ6PXmjCavZ">全部互相连通</b>（一个连通图，玩家可从任一洞口进入、从另一洞口穿出）。</li>
+    <li data-page-node-id="TcFmJxMelwDZUoNOVm8erB">洞口数量 = 水晶数量。每个洞内 1 颗水晶，颜色随机但不重复（2 洞时取蓝+紫 或 紫+金；3 洞时蓝紫金各一）。</li>
+    <li data-page-node-id="7a7wT5WuwiBDbBY6MhiYNF">破坏水晶（3 次攻击）→ 掉落包裹对应颜色水晶的<b data-page-node-id="kQzJllhBQB49yCdIyeeRFI">泡泡</b>，泡泡缓慢上浮，玩家吃掉后立即升级：蓝 <b data-page-node-id="CRiCrRN1xceocRREDKPxD0">+1 级</b>、紫 <b data-page-node-id="jr7kGOKcwnmF303sYDHeN2">+2 级</b>、金 <b data-page-node-id="LpzxmFITNbYBnLHku6JHOU">+3 级</b>（且经验条补满）。</li>
+    <li data-page-node-id="ysJ6Y8CiPtED3RRNxCGs3k">洞内同时刷新高等级鱼（等级 = 当前深度等级 +20），构成"贪心与风险"的取舍。</li>
+  </ul>
+
+  <h4 data-page-node-id="LL9nnA40pAaGAL78ldNSDO">③ 浮冰（海面层）</h4>
+  <ul data-page-node-id="sXSKhBGYCE6pZeySHCooSq">
+    <li data-page-node-id="13zJ2uyeydDdBVXFxC7Sbe">海面随机漂浮冰块，随水流缓慢横移，会周期性从屏幕两侧补充。</li>
+    <li data-page-node-id="BUy6iWmGO33vP6fjYUqyUp">玩家攻击可破坏冰块（2 次），冰块碎裂产生碎片与短暂减速水流。</li>
+    <li data-page-node-id="NGRFtfIMEfFA9MS4DJ1Eal">玩家可跃出水面落到浮冰上：冰上无水，移速降至 <b data-page-node-id="BYwpilhZtPnr48zd2gZL2i">35%</b>，且无法使用冲刺；但可以躲避全屏级攻击（Boss 吐息不穿透冰面之上的空气层之外的判定——见 4.7）。</li>
+    <li data-page-node-id="oFH0FuehAyfIoyG75OZrn5">冰上停留超过 6 秒开始"脱水"提示，逼迫玩家回到水中，避免卡点。</li>
+  </ul>
+
+  <h4 data-page-node-id="2HKOPMxwuYt6zX5x3FVVVP">④ 遗迹（3 处）</h4>
+  <div class="scroll" data-page-node-id="bKkDAWcjOkfQQ7fVmeYMdx">
+  <table data-page-node-id="05tChLpHfdwaTTthLwSC6C">
+    <tr data-page-node-id="6HQGcKwbHaNH1dSdDgaHNG"><th style="width:120px" data-page-node-id="bl7JBxwO6pPvPClQ6EJnYj">遗迹</th><th style="width:130px" data-page-node-id="agGmzgJYSmFGouNpZnN58a">存储模块</th><th style="width:110px" data-page-node-id="ISSttA8wgYo7C94aIpBE1D">记录数值</th><th data-page-node-id="I6AQeDUGhr84HQHndZk0gR">解锁收益</th></tr>
+    <tr data-page-node-id="8FJ8xESW9GLePWhBbOMmBr"><td data-page-node-id="tFBV5dLLXGpHIaVzoEGXB6">沉船数据中心</td><td data-page-node-id="wJWCxHChCLEIvevFm4yQap">模块 A · 攻击日志</td><td data-page-node-id="Z2GplK8JvBDIrZuh4Jhy2o"><b data-page-node-id="UnMbLkm4i1KphDmrzMK5PR">338</b></td><td data-page-node-id="dPHaA9GLMTZxlBuntcnOi9">揭示 Boss 攻击力面板；玩家攻击力 +33.8（10% 继承）</td></tr>
+    <tr data-page-node-id="JR0xFyBXSfqK5ZI3kGsXFE"><td data-page-node-id="8DHLxXaWMFYjJfmsHHrxK3">海底观测站</td><td data-page-node-id="LLc2cfms1CLWdkZ1wDvsJP">模块 B · 生物档案</td><td data-page-node-id="3MS01sqGDs6se6UOkDsvfO"><b data-page-node-id="MZSB3CRGRT3GgY0LRlBfDx">2324</b></td><td data-page-node-id="tpwvQ48S0Iz67XS0iXDF48">揭示 Boss 生命值面板；玩家生命上限 +232.4</td></tr>
+    <tr data-page-node-id="EQqjJ9MCsZZi5pamHscoXK"><td data-page-node-id="P1akExoBV7dxPHN2HOBpZg">黑匣子残骸</td><td data-page-node-id="bGvgm70x4DfD4Uh5bbGDwm">模块 C · 装甲参数</td><td data-page-node-id="gJjkd98FV9YXzaiq2JGozf"><b data-page-node-id="93nXDKqKzyet0sLZFyDdmF">150</b></td><td data-page-node-id="96injmjOHMb9B9GI3FwECc">揭示 Boss 防御力面板；玩家防御 +15</td></tr>
+  </table>
+  <caption data-page-node-id="iYGINeUIwIVBvdY9CXSTIk">继承比例由配置项 <code data-page-node-id="ESYAb5GuWRxouGb2SX26qf">relic.inheritRate</code> 控制，默认 0.1；三个遗迹全部解锁后，Boss 血条上会显示精确数值与阶段刻度。</caption>
+  </div>
+
+  <h3 id="s4-6" data-page-node-id="rXX7Q0VpSkSdNhGR0ByVbR">4.6 局内进程与深度</h3>
+  <p data-page-node-id="uTGl2O2kGAeZBwUSeRF5Rc">深度是"时间轴"的物化表现：随着局内时间推移，可下潜的最大深度增加，同时刷新更高等级的鱼，形成天然的难度与收益曲线。</p>
+  <div class="scroll" data-page-node-id="ArzYsPC2ijGGV4PvAD8G3t">
+  <table data-page-node-id="I5EcqSespcaxB30HWaWxpa">
+    <tr data-page-node-id="EKNdR1PDfBeCLK6L1RnwB4"><th style="width:90px" data-page-node-id="bF7N0H97tTawsqCKowm8Vs">时间</th><th style="width:130px" data-page-node-id="sv2gkiS3bNGJELTOHuKnPV">可达深度</th><th style="width:110px" data-page-node-id="hL8kqNrUA5xBkpCO4LjPyi">区域</th><th style="width:100px" data-page-node-id="t9GibG4J5BOc6IGMPPiZVd">鱼等级</th><th style="width:110px" data-page-node-id="BLa0CgHArlKO75zy0YD15g">玩家预期等级</th><th data-page-node-id="C6HA11NsDxWasgXEljujAE">内容</th></tr>
+    <tr data-page-node-id="kxEC4yRV6cWjw31w9Hmccd"><td data-page-node-id="vjpoRm6a76sh5jUlWuOSG2">0–3 min</td><td data-page-node-id="y91LI5Mwn2ZWXGZPjzrb5f">0–200 m</td><td data-page-node-id="sVXokR5L7hEeBaE6FLaZ3I">浅滩 / 珊瑚林</td><td data-page-node-id="osNKD0zEsDeNpKADnJM0FU">1–30</td><td data-page-node-id="aLsaqOSZeFfk59aj8OADoZ">1–40</td><td data-page-node-id="nNCx86RSn1ZNj3TfFiq49s">基础鱼、浮冰、第一处遗迹</td></tr>
+    <tr data-page-node-id="BNU3x84NEnQxB5lLzEP431"><td data-page-node-id="2GtOLAjb5hPBVBQAdjz5hD">3–8 min</td><td data-page-node-id="miyr1dQsPDwhr7lX8HqdgN">200–800 m</td><td data-page-node-id="MJJ7DVyOJFthFD6TG2b7Dk">中层暗礁</td><td data-page-node-id="NzvCxsKe8brHcANySFmgwl">30–110</td><td data-page-node-id="jy9jbZyxNENQmsFmMdb6ji">40–120</td><td data-page-node-id="f1kRD6Tv7UonPnEQ6HwQ0M">常规鱼群、水晶洞入口、第二遗迹</td></tr>
+    <tr data-page-node-id="itTfhM4EwjcMmXGwSjL5jz"><td data-page-node-id="1JFQ5tA6oEGCNrwEZ6EKSn">8–14 min</td><td data-page-node-id="CMMJm7f9uHkGSAn8T7X6no">800–2000 m</td><td data-page-node-id="O7x5OF8bgbFuD5j0aOhrYp">深渊裂口</td><td data-page-node-id="AKeXJLJXtytWjp7yJfbv8j">110–220</td><td data-page-node-id="f48zRp8ozkcgwA3jHnI19H">120–260</td><td data-page-node-id="z0X4sLQSSSvekv2uIRuFWn">超凡鱼开始刷新、地底海、第三遗迹</td></tr>
+    <tr data-page-node-id="zBsHfbOZKAGxNr6GSAsvKz"><td data-page-node-id="tSicWGirpqAjUrOFczzS33">14–18 min</td><td data-page-node-id="5liG6bubGamrBztSlvwuJs">2000 m+</td><td data-page-node-id="p0MptbUVpVnAgXh2kgHFW0">海床 / 地底海</td><td data-page-node-id="pnjboM435e7iWE3goiqXiW">220–300</td><td data-page-node-id="6WXaLfpiBJu4RtFkVmsMGP">260–300</td><td data-page-node-id="Np5Hg7JTMYxkqlI9Ft6XoX">满级触发、Boss 战场</td></tr>
+  </table>
+  </div>
+  <p data-page-node-id="IhomW7IlEB21rdNypvU95q"><small class="note" data-page-node-id="wIlUWBbrzBwDHCqX93L6oi">深度数值仅用于氛围与刷怪等级映射，不做氧气/压强等硬约束，避免给轻度玩家增加认知负担。</small></p>
+
+  <h3 id="s4-7" data-page-node-id="ZlGsh16IYKGcFRAwDsgJqC">4.7 终局战：核能巨兽</h3>
+  <p data-page-node-id="RSs84ugblU8rclBEwVWa4F">玩家等级达到 300 的瞬间：污染度跳至 95%、BGM 切换、镜头拉远，Boss 从海床裂口冲出，战场被"污染屏障"锁定在约 2.5 屏宽的区域内。</p>
+
+  <div class="scroll" data-page-node-id="saaUMc3xbTlaACGpuk2G8F">
+  <table data-page-node-id="Ditvx8QBUn7iEqE48nTzYn">
+    <tr data-page-node-id="FcA4vEcaPiG8zLtq2Lf0tI"><th style="width:80px" data-page-node-id="7rA8XDzFAC2ij5Khqpam5r">阶段</th><th style="width:120px" data-page-node-id="20QVcyeBGNmmP2uMH3RugO">血量区间</th><th data-page-node-id="jSKV4VOHh1XV3L3E3v3h8E">行为</th><th style="width:170px" data-page-node-id="st8qOb17nAjMuAyJLwliPd">玩家应对</th></tr>
+    <tr data-page-node-id="2w3gJqCM0a5txHoVVMeehT"><td data-page-node-id="aU1euY5RHIGwZrDnQJNWD8">P1 苏醒</td><td data-page-node-id="3VreKR6i2CBUHeMFYFFUgc">100%–70%</td><td data-page-node-id="1E7Ky8GrjwvmOKmjsI0Vo4">缓慢游弋 + 撕咬冲撞（前摇 1.2s，红色预警弧）；每 10 秒召唤 2 条污染鱼</td><td data-page-node-id="TJYYr7FkuMSzgUsXmlQugk">绕背输出背部核心（受伤 +50%），清小鱼</td></tr>
+    <tr data-page-node-id="z89QmQ23GerDu42a2IjII1"><td data-page-node-id="8b0lqghhpdD6Y0fXn9tZFN">P2 泄漏</td><td data-page-node-id="DMcIB0ErDnZKct2xIKPHBg">70%–35%</td><td data-page-node-id="kFEsDg80KRhnX7cJPoH72G">加入「粒子吐息」：每 8 秒一次，蓄力 1.5s（蓝色核心由暗转亮），随后一条 1 屏宽的蓝色光束射至屏幕尽头，持续 0.3s</td><td data-page-node-id="Cuy2hg0TIEQP4Pg9ADgkX1">看核心亮度预判，垂直方向冲刺离开光束层</td></tr>
+    <tr data-page-node-id="Bt7EuAA7WHtlozlWfYDuFN"><td data-page-node-id="qXuefluFMwzgj5nMBrGBZi">P3 熔毁</td><td data-page-node-id="nZDKLMUu4TijlssbEJkYCL">35%–0%</td><td data-page-node-id="NjGkS05orGZDqfA5LrXrDi">狂暴：吐息改为 5 秒一次并呈十字双束；冲撞二连；召唤 3 条污染鱼</td><td data-page-node-id="aXzhDV7e7NBWAX7qkXc1ga">依赖冲刺无敌帧穿越十字交叉口，抓吐息后摇打核心</td></tr>
+  </table>
+  </div>
+
+  <h4 data-page-node-id="x9pU6UTRlaZTgWbuaH9ELq">粒子吐息规格</h4>
+  <ul data-page-node-id="k9i31CRulQqlDqdksegEel">
+    <li data-page-node-id="ZL3khZSEhHP9MpML0vJEmU">形状：矩形光束，高度 = 玩家身高的 2.2 倍，长度至屏幕尽头（不做有限射程）。</li>
+    <li data-page-node-id="csyJ77NDUo6lXNoC6tWJLv">判定：<b data-page-node-id="kY3iNEBFxeYKqswiGkJ25t">穿透</b>，路径上所有生物（含召唤的污染鱼）均受 <code data-page-node-id="B6TeKeUb8nNGcHGgExib7f">800×λ(300) ≈ 7976</code> 伤害，<b data-page-node-id="wiyW6K1DK7RA3m0JU8vQLE">无视防御</b>。</li>
+    <li data-page-node-id="84hA9WHPPYqK2GYjqegJEv">结果：除蓝鲸（11465 血）可残血硬扛一次外，其余鱼种必死 → 设计意图是"这不是血条问题，是走位问题"。</li>
+    <li data-page-node-id="ve2grYdH8bOgsTzm0VKjMF">可调项：<code data-page-node-id="5366C9718nfv7LdVpvVqIe">boss.beamBlockedByTerrain</code>（默认 false）。若开启，光束会被岩体阻断，战斗会显著变简单，可作难度选项。</li>
+  </ul>
+
+  <h3 id="s4-8" data-page-node-id="QXvgloj4PvaRzNvVGj7vG2">4.8 结算与通关</h3>
+  <div class="grid g3" data-page-node-id="dgY1PGBuyXbUeuIfZTNkQe">
+    <div class="card" data-page-node-id="Pw7NKbr6ZvGru3GokgMWGi"><h5 data-page-node-id="T2G7iG0vzxRhHBYaQj5ZCW">失败</h5><p data-page-node-id="we2dpQGW6BMU8UZ3aMdvjw">血量归零 → 慢镜头 + 上浮的鱼影 → 结算面板（等级/击杀/最深深度/本次解锁进度）。提供 1 次激励视频复活（半血、原地、保留等级）。</p></div>
+    <div class="card" data-page-node-id="jd6kZtJqewprBg3jY7jRdJ"><h5 data-page-node-id="AougHlDIu6YOMVjcxqI7Dh">通关</h5><p data-page-node-id="vNQ9hR8DJvXWlFXMHK6l68">Boss 死亡 → 污染屏障碎裂、海水由灰转蓝的全屏演出（3 秒）→ 结算 + 授予称号「深海之王」→ 分享卡片。</p></div>
+    <div class="card" data-page-node-id="aKAo6j8ksmAIWBR9FzxIvL"><h5 data-page-node-id="Ija5Bv5mDur1d5FhE4rbD3">局外留存</h5><p data-page-node-id="hJ4ekiJ70eDaxK5zy5x8Fz">图鉴进度、称号、最佳记录、鱼类解锁数均永久保存；解锁"第二海域"预告页作为下一版本钩子。</p></div>
+  </div>
+</section>
+
+<!-- ================= 5 ================= -->
+<section id="s5" data-page-node-id="vb9VkfNyxRXkp0PRtnBoom">
+  <h2 data-page-node-id="mGjxk4JwOlb6eLbeomB30T"><span class="no" data-page-node-id="drOrUTYU55MNB2x9sF1PE7">伍</span>数值设计</h2>
+
+  <h3 id="s5-1" data-page-node-id="ZnzXjEqyFf3fN91M4F9vFf">5.1 通用公式</h3>
+  <div class="callout ok" data-page-node-id="eDTKlljpq8oGyroVXdpZOf">
+    <b data-page-node-id="iUfOU6OgwbSHcGk0tFDOPv">等级系数：</b><code data-page-node-id="4rMqslS5M2mmoeP50nvrWK">λ(L) = 1 + 0.03 × (L − 1)</code>　→　L1 = 1.00，L100 = 3.97，L200 = 6.97，L300 = 9.97<br data-page-node-id="7ulX4eHZ82EndfHvfbAvfk">
+    <b data-page-node-id="ZZCThrrQCyInjHZj4Qh8FS">最终属性：</b><code data-page-node-id="jM2EWOuxdz0WtMmodJoCBO">属性 = 基础值 × λ(等级)</code>（攻击、生命、防御同一套系数）<br data-page-node-id="jBCbM9o5gsDgLBHDGfhS0M">
+    <b data-page-node-id="zhgidAi8ibCOICiDvhWn5l">减伤率：</b><code data-page-node-id="Q6xmuHzxJa22O6DuGqHX0a">R = DEF / (DEF + 120)</code><br data-page-node-id="I6XfxD9uAVgturMMCqqAqo">
+    <b data-page-node-id="N8zuRe7JfAMu3RtveEHbis">伤害：</b><code data-page-node-id="kSKveiU4cJuxvjWzEh9x5F">DMG = ATK × 技能系数 × (1 − R)</code>，无视防御时 <code data-page-node-id="6Amspc71MSLWym8cTpxzM1">R = 0</code><br data-page-node-id="K71mWuvViNSlAnJog1MoFp">
+    <b data-page-node-id="WzpLI1UMUqaoqBW6mJpk0J">击杀经验：</b><code data-page-node-id="iu5bp7nqQzGxDbDcwZH55d">EXP = 目标等级 × 20 × 稀有度系数</code>（普通 1.0 / 精英 1.5 / 超凡 3.0 / Boss 不给经验）
+  </div>
+  <p data-page-node-id="GfwwuL3xswpUQrOq5PNFhR"><b data-page-node-id="lQ58oBj4KcSGzC5KSAy1ss">为什么用乘算 λ 而不是"每级 +固定值"：</b>乘算让 25 种鱼的相对强弱在任何等级都保持一致（低攻鱼永远低攻），玩家换鱼时手感差异稳定；同时 Boss 与玩家共用同一套 λ，无需为 Boss 单独做成长表。</p>
+
+  <h3 id="s5-2" data-page-node-id="YKiOgreXaef0dcV5WZ0X72">5.2 等级与经验曲线</h3>
+  <h4 data-page-node-id="Iao1CHL6JF7HMXCZH6Ferx">方案 A —— 原始需求直译（保留备查）</h4>
+  <div class="scroll" data-page-node-id="7FCBjhzrQgH4gNCUFRKFm4">
+  <table data-page-node-id="ZvsvzGOGdnEvXIIgJI6Yk8">
+    <tr data-page-node-id="yyiUeMJ21upkFtTPokWhfJ"><th data-page-node-id="UsdOUkBDCPOULCibqz0apq">区间</th><th style="width:220px" data-page-node-id="TlYjhWk7JLbKGAtR3CVN6A">升级所需经验</th><th class="num" style="width:120px" data-page-node-id="dUFa1HF70PZYOtokkAq7FF">该区间累计</th><th class="num" style="width:140px" data-page-node-id="vEtq0KiiLjBUkPC21JPigE">到达区间终点累计</th></tr>
+    <tr data-page-node-id="AMRRvOs14z5xzS18TfwkY9"><td data-page-node-id="Wss2JZIxoHfQRymd2TZmTq">1 → 100</td><td data-page-node-id="lzAQ8N9mPQiHRH6B9wXHjT">每级固定 100</td><td class="num" data-page-node-id="CXxuRWGonynWhSy7BJrbZF">9,900</td><td class="num" data-page-node-id="Obfqsx7zdvT3XQOaASw099">9,900</td></tr>
+    <tr data-page-node-id="YahH3SBSdvC2VklClBM4Z3"><td data-page-node-id="ZC15xIFtICvCFKkPYECGtq">100 → 200</td><td data-page-node-id="5F9FYYeDg2HLMNjVZggr8U">1000 × 下一等级</td><td class="num" data-page-node-id="AU4MtYjQAkG9uuFtC8nLBj">15,050,000</td><td class="num" data-page-node-id="qqLfamiYbWXALtHUzPzNBJ">15,059,900</td></tr>
+    <tr data-page-node-id="SlhCWpanb3ELpQwyNEgXs7"><td data-page-node-id="SKD2uthEshQCN6MLPjCFwA">200 → 300</td><td data-page-node-id="Nx2OkIZQv81zaDFFb9L4uu">10000 × 下一等级</td><td class="num" data-page-node-id="Mx1pD0YZ809S6PdpLU1Gan">250,500,000</td><td class="num" data-page-node-id="r6GyFMlO2HhM6fgYFfJl6i"><b data-page-node-id="yOWwAtr92ACTcIcctWRFTR">265,559,900</b></td></tr>
+  </table>
+  </div>
+  <div class="callout warn" data-page-node-id="dvnUuF2NmLieUMKpYyx4Ed">
+    <b data-page-node-id="xKqGDby0V4txhtdwSHMK5L">方案 A 不可用：</b>满级需 2.66 亿经验。即便按超凡鱼（等级 300 × 3.0 系数 = 18,000 经验/只）计算，也需要击杀约 <b data-page-node-id="HrfgWfV2oCBuCSClCsRApr">14,700 只</b>超凡鱼，且 200→300 段单级就要 200–300 万经验。这不是"难"，而是数学上无法在单局完成。故作为"原始意图存档"保留，实际运行方案 B。
+  </div>
+
+  <h4 data-page-node-id="FjBBEf7t5xSCxE1eLvDzpn">方案 B —— 推荐实现（保持原三段结构，改为"阶梯内递增"）</h4>
+  <p data-page-node-id="YtG9YY0WTi7cx1Ub2poqf5">公式：<code data-page-node-id="HBavuwBdlLvmtBZaMwjdHs">升级所需 = 阶段基数 × (1 + 0.05 × 阶段内已升级数)</code>，阶段基数 1–99 级为 100、100–199 级为 1000、200–299 级为 10000。</p>
+  <div class="scroll" data-page-node-id="ZNEXF1fXalbOQtMCUNZAzN">
+  <table data-page-node-id="VFEHNHxTPbMGzqan9eSBGO">
+    <tr data-page-node-id="I14TsLn11eBJer6YyqCE3C"><th style="width:110px" data-page-node-id="J5bnoyLEUlnIMxJ4ZMo4Hv">等级节点</th><th class="num" style="width:130px" data-page-node-id="b4DhP9sBaCAYqpGuRm4JKL">方案 A 所需</th><th class="num" style="width:130px" data-page-node-id="jqmYaGCvNHFXJLtZcz7puy">方案 B 所需</th><th class="num" style="width:130px" data-page-node-id="O6nzQltCyFJAQiGnMGp0RA">B 阶段累计</th><th data-page-node-id="TrCM8bNCqSMNabDkFp4gbb">体感</th></tr>
+    <tr data-page-node-id="8ziSYUcRs6UkaNbM8f0aIr"><td data-page-node-id="PRLA73Gp5EObY7zjEDcAEh">1 → 2</td><td class="num" data-page-node-id="Vm0mdKiynSaxFtetYeh5Ab">100</td><td class="num" data-page-node-id="A2lEeFONR34L60FEbOs0vg">100</td><td class="num" data-page-node-id="epFSO5JftsfYesUjJmpAOe">100</td><td data-page-node-id="39nE7yhwb73p76c0vRvcX5">开局 3 只鱼即升一级</td></tr>
+    <tr data-page-node-id="BKdYEHkNVG7oMPWGH42Qdp"><td data-page-node-id="OPGG218LGNgEzDiDAPlj2D">50 → 51</td><td class="num" data-page-node-id="OmKhUDQLwUbkW5EaF6oZkf">100</td><td class="num" data-page-node-id="gE8CPDWoy03GpBtXjpKNXT">345</td><td class="num" data-page-node-id="06fJuvWMcpVoAsFGSFD5Gv">—</td><td data-page-node-id="K5LRx01oqwgMARFD2ImZ5s">稳定爬升</td></tr>
+    <tr data-page-node-id="LI8UkcXA3umkTZDKCwr44l"><td data-page-node-id="zYDnSlERoh8FFEdGOyyBAZ">99 → 100</td><td class="num" data-page-node-id="YHCl0Be5AIYtZubS0Gkelx">100</td><td class="num" data-page-node-id="oKY7Fr4ZKfNmAIAlZpugpw">590</td><td class="num" data-page-node-id="TaX3dH5w0tAe68JgPYY0gi">34,155</td><td data-page-node-id="AY018JKGIf938bpJVoEcen">第一次里程碑</td></tr>
+    <tr data-page-node-id="k0YRC5ajEoO4sbeYZYNwCl"><td data-page-node-id="qAYDX0nQAqKAXzmttMuTAK">100 → 101</td><td class="num" data-page-node-id="3JevJ2CMEE8EHS5DFVMUQV">101,000</td><td class="num" data-page-node-id="2fpPL3asNplQ52z8fFSGxS">1,000</td><td class="num" data-page-node-id="QX7QAnfh0u6RPsJw9j42MO">1,000</td><td data-page-node-id="GKnHY3tM2t4KkIsI7fTUIT">进入第二阶梯</td></tr>
+    <tr data-page-node-id="4SqLtGYBoGRZGl8jG9BbPj"><td data-page-node-id="BeTaT7Ku7vHCAN3ee4HzOk">150 → 151</td><td class="num" data-page-node-id="7UqVXSTDk7QIeHbKYDfzd5">151,000</td><td class="num" data-page-node-id="fIVrRaqMtFKLBy6FTRkuzf">3,500</td><td class="num" data-page-node-id="zFUH0Bekp6jcoA3yFYIE58">—</td><td data-page-node-id="9NEYDSAwz7siDncyE2WhVo">超凡鱼开始出现</td></tr>
+    <tr data-page-node-id="ck7qgjAOSaSGhfwAH95Nvf"><td data-page-node-id="LWRlq6IygeLmz2Ye5ZBO5G">199 → 200</td><td class="num" data-page-node-id="tDPY8VwIAEUCo76OCGD6x7">200,000</td><td class="num" data-page-node-id="CqdAkyJcISw9jD0IXa88Xr">5,950</td><td class="num" data-page-node-id="uy5BaSn4j7W8ZAX2nZ8L17">347,500</td><td data-page-node-id="a2eeIGQqELEp54wmvJZHnH">第二次里程碑</td></tr>
+    <tr data-page-node-id="3xUM7yC5swi2eGLgupbDIh"><td data-page-node-id="szVDi0gKroGKbV4XQSIT6s">200 → 201</td><td class="num" data-page-node-id="U0WrUUPjc1tvtwHcFhiXR0">2,010,000</td><td class="num" data-page-node-id="RtIaJBgae1uodZZNBlwnC2">10,000</td><td class="num" data-page-node-id="Z55qFicHB0fwtQ88Y5AjDK">10,000</td><td data-page-node-id="TryuxvcFAghBZrrpqMwyhi">进入第三阶梯</td></tr>
+    <tr data-page-node-id="0n2tc7nGDb1TSWXhy6fQHV"><td data-page-node-id="M5zLeePndeLzq5lJHsqWxg">250 → 251</td><td class="num" data-page-node-id="5nrNxOvK19H2DPKz5tFjea">2,510,000</td><td class="num" data-page-node-id="y2gRuQR7ZOnYKGYPDAOmwQ">35,000</td><td class="num" data-page-node-id="hkNYvVKCN0deiXO1IVKwr0">—</td><td data-page-node-id="Elq3AK8VmEHpS2o6ZMoN7v">深度 2000m+</td></tr>
+    <tr data-page-node-id="TNwhqo6XEKr3BhWAX3kbYh"><td data-page-node-id="ofW25tH5zsGaWYOamtOYZt">299 → 300</td><td class="num" data-page-node-id="QtBm6ia1tiReQa8TwRZx2I">3,000,000</td><td class="num" data-page-node-id="2wOY2F5DjXCpJG1NAx0lP6">59,500</td><td class="num" data-page-node-id="yoM0heTbuTLZCsuJqubSsi">3,475,000</td><td data-page-node-id="DsMlyWmDpXLV542MuxqmAK">满级触发 Boss</td></tr>
+    <tr data-page-node-id="Hl0uRakNtNq2I0tsCFcDdm"><td colspan="2" data-page-node-id="w6LWin1JT1IZAcuRgVgXuL">满级总计</td><td class="num" data-page-node-id="niQhSDxfMNc7gtnfOxoVg2"><b data-page-node-id="3DgaTnsGdpoaCtcDiT4COT">265,559,900</b></td><td class="num" data-page-node-id="GiVpADqrvpeNGSWkvNos1I"><b data-page-node-id="xJXegc3sOQY4Gbi2hfC3V5">3,856,655</b></td><td data-page-node-id="QOJHPH6r36n1kUY8m4pgwM">方案 B 约 386 万，可行</td></tr>
+  </table>
+  </div>
+  <p data-page-node-id="FiOfD1OKAjHG5OeDq1GKTT"><b data-page-node-id="hXBo2B75cK3RsuEI6q7iw4">产出校验：</b>玩家 250 级时，深渊鱼等级约 250，普通鱼给 <code data-page-node-id="y7AtIObPFsHtjVN9BcsYTP">250×20 = 5,000</code> 经验，升一级需 35,000 → 约 <b data-page-node-id="CumOu1AM0AB31Dsh9OUKSM">7 只</b>；超凡鱼给 15,000 → 约 <b data-page-node-id="BsfxgQOtTkPfUSMWlfaMzH">2–3 只</b>。配合水晶（+1/+2/+3 级）与连续击杀，单局 15–20 分钟可稳定到 300 级，节奏成立。</p>
+  <p data-page-node-id="MELswPXf6q9bnsUpmNbuPk"><small class="note" data-page-node-id="98Tys2WGYdcR3gwzSUVZBM">方案 A / B 在配置表中以 <code data-page-node-id="3ZWdHrOFge80YTf9S0RWxD">expCurve: "B"</code> 切换，两套公式均已实现，改配置即可回切。</small></p>
+
+  <h3 id="s5-3" data-page-node-id="GBLJ2IBdARAYwjPsj6stOl">5.3 鱼种数值总表</h3>
+  <p data-page-node-id="NRBqepC0YLK21O64S9gXfu">下表为基础值（1 级），实战值 = 基础值 × λ(等级)。<b data-page-node-id="YDRB9GeVAI6xvhOcBOThoG">所有敌鱼均为肉食性，会主动攻击玩家。</b></p>
+
+  <h4 data-page-node-id="nAO3fKqK2sV1DZ8gDm00i1">基础鱼（永久解锁，3 种）</h4>
+  <div class="scroll" data-page-node-id="eCoM21jvaF1trR6UoC808M">
+  <table data-page-node-id="yvOD2UwObe7Yes6go5lOlj">
+    <tr data-page-node-id="248MMe6rDDglNPozV6GliC"><th style="width:56px" data-page-node-id="jH8n9nQOBMRnkKsMHGoEvR">ID</th><th style="width:100px" data-page-node-id="zxbWFMji0jTx2NywIGjl8q">鱼种</th><th class="num" style="width:72px" data-page-node-id="LERW88oA6XkYehYXeV5lvA">攻击</th><th class="num" style="width:72px" data-page-node-id="H0x7b7LmqJVW1JzgxEmOvu">生命</th><th class="num" style="width:72px" data-page-node-id="q5hZrhBmTvMAZqeAsiQQtQ">防御</th><th style="width:120px" data-page-node-id="Gx7ifZCiqWrb0lOi2anZvg">攻击方式</th><th data-page-node-id="G2S6i8p2brrivlxzlQDPdG">特性 / 定位</th></tr>
+    <tr data-page-node-id="YzqslxDNI5m9j6EfgU1Swm"><td data-page-node-id="WTi0sBPLvvGyEMw1p4pV9T">F01</td><td data-page-node-id="0L5gj0YyA8464hpdXvOVgC">新月鱼</td><td class="num" data-page-node-id="g2P97L5Dn3eEEcDt6U26uL">100</td><td class="num" data-page-node-id="kcpLbtnWjLmEVQoVac4tUl">230</td><td class="num" data-page-node-id="4i2I2DfHax4ykrbnjgxWx3">8</td><td data-page-node-id="t1wWKwyXFzjBQ21dBFOUhA">鳍刃横扫</td><td data-page-node-id="dBzx5N2AY6sN93IzEfDqOS">身如月牙，鱼鳍为刃；普攻为 120° 扇形范围伤害，均衡型，最适合新手</td></tr>
+    <tr data-page-node-id="2fKBq9G5gwSwOKLxpA7qWB"><td data-page-node-id="OOzNRe9nfYF5p1sPJRr0Mk">F02</td><td data-page-node-id="AVwj6MyQkUBd72aVwCMfUX">石头鱼</td><td class="num" data-page-node-id="p0JdmgGUJ1xZaFnApicJ6H">84</td><td class="num" data-page-node-id="7Z7fKohn8WwejQNtCpBIdG">540</td><td class="num" data-page-node-id="wesznYzgw6ifkA7TAkuZt1">15</td><td data-page-node-id="Pm1BaFizc09AMwdRI98CXA">岩石撞击</td><td data-page-node-id="7q4aWhNSfqIOkCwhKIf4PR">外形臃肿如石，静止 2 秒后进入伪装（敌鱼不索敌）；坦克型</td></tr>
+    <tr data-page-node-id="DJTGHuLabjPPZWHhOwcE2t"><td data-page-node-id="eALLqyJZjagHPBFhMS2bSH">F03</td><td data-page-node-id="GzU2mF1HQe16IuYPiP5bfX">螳螂虾</td><td class="num" data-page-node-id="EVDloprPtCLoYndylcEiMC">137</td><td class="num" data-page-node-id="FGja8riBvRmRUD0Eh4vO6b">230</td><td class="num" data-page-node-id="qrADfLX5ju3t5A5Nus6eto">9</td><td data-page-node-id="yX78sYqymdRiiRb8cX0fr0">双段拳击</td><td data-page-node-id="My5Pdle1ZYZHXTEC6xwEeQ">高攻低血；技能为"破甲重拳"，命中使目标防御 −30% 持续 3 秒</td></tr>
+  </table>
+  </div>
+
+  <h4 data-page-node-id="fAj3yJS37u9nwJr147Arux">常规鱼（击杀同类 100 只解锁，15 种）</h4>
+  <div class="scroll" data-page-node-id="a59cMbTtD7c6MK4R68IQdH">
+  <table data-page-node-id="bSAN3AAo6ieCGA9s3SoDoH">
+    <tr data-page-node-id="6wjjVObRQMVu5pXj6fyrV9"><th style="width:52px" data-page-node-id="VNN24mrvLlXiELUBriOUyN">ID</th><th style="width:96px" data-page-node-id="UgJ6fjnP4XOUIWAkJS81ov">鱼种</th><th class="num" style="width:66px" data-page-node-id="CDU7UWRFzIXQtBrzkC5NlX">攻击</th><th class="num" style="width:66px" data-page-node-id="ZRBvTullnofnT9UghEd0UX">生命</th><th class="num" style="width:66px" data-page-node-id="7znAmhZnF6cTUahaqXLkkC">防御</th><th style="width:110px" data-page-node-id="ouSHMBH2jGZL88G4NOKijD">攻击方式</th><th data-page-node-id="5FZcBokNv9ifMjYWRrD4Nu">技能 / 特性</th><th style="width:74px" data-page-node-id="FSpWUFgiaMOT8O1UJ53I8W">定位</th></tr>
+    <tr data-page-node-id="sNURbypUIrPN2GFos9LDGg"><td data-page-node-id="3ORtqc4mqBn72G2Eda8ZmJ">F04</td><td data-page-node-id="FGM2UJjJk06bqgiJ7faLTp">灯笼鱼</td><td class="num" data-page-node-id="5TQNPbMOHGJd3wx33C0rj1">123</td><td class="num" data-page-node-id="sxAcFUCQuVEIMMTHDMSrdm">400</td><td class="num" data-page-node-id="r8KZOa2b0AQBJtuDXgHJe0">5</td><td data-page-node-id="HUfFFlyypD6IU0Xhuzs2al">诱饵撕咬</td><td data-page-node-id="yRGrCTrxfWDmAM3PLGXnTf">触发式闪光：使周围敌鱼停滞 1.5 秒（可被吐息前摇打断）</td><td data-page-node-id="8evpuDvEaEerU8CTb0Muux">控制</td></tr>
+    <tr data-page-node-id="EIHaPJI3snFAoHtiZhjjVf"><td data-page-node-id="zP2UXLSpD9JCv385G8wzCe">F05</td><td data-page-node-id="FQ5ae2Exr21Ahvbs2U1pok">八爪鱼</td><td class="num" data-page-node-id="Md2rPTtZc69g4Bxdgj7DCr">54</td><td class="num" data-page-node-id="3TThva891dQxqPKHZA45Sg">304</td><td class="num" data-page-node-id="E3Phta3aRJIMYpG0iFcutU">2</td><td data-page-node-id="bZFugQHOWpANiw3QpyjhMP">触手缠绕</td><td data-page-node-id="5ZsXWnz6gpBEZjagufVQNe">三段连击，命中减速 50%；技能喷墨形成 2 秒烟幕（敌方视野缩小）</td><td data-page-node-id="Vzzl75pMrPXVXJBfp2yduS">牵制</td></tr>
+    <tr data-page-node-id="LUMI5NluorHqDfv5I4opFo"><td data-page-node-id="AVkddQ2jvxsUYWwzMvGID2">F06</td><td data-page-node-id="hTQrL2068xCjnBxpOBVi08">电鳐</td><td class="num" data-page-node-id="QzWb3vr6qo1goGbrUmwZSt">30</td><td class="num" data-page-node-id="ZZ5fVRoUtSP0BN6Gies2D5">400</td><td class="num" data-page-node-id="lsWOro6Xs9RlKwGAYZwlPE">1</td><td data-page-node-id="qVMBSDC1k4tMQuB714uc44">电流</td><td data-page-node-id="9cLQDssHk19rW5XIyBRWRv"><b data-page-node-id="BrNnjPNXW8yOnhZEMzB3ZP">麻痹 2 秒</b> + 额外 <b data-page-node-id="2Ev3DR3IWi7O1jtHHEdDyN">10×λ</b> 伤害；范围放电，可同时命中 3 个目标</td><td data-page-node-id="o9bwZ493uTP028qmz0GzrZ">控制</td></tr>
+    <tr data-page-node-id="FqXngPg6uqAQarlSQJNpNQ"><td data-page-node-id="73PXsw89EvLjDFrbj8TXvt">F07</td><td data-page-node-id="9BTjZA0kk8sbp2uQFuIgLP">海蛇</td><td class="num" data-page-node-id="hNkg6j4APZqoulZxCCg3jS">28</td><td class="num" data-page-node-id="0EBAQVjnM30SP5Jcl4D9q2">342</td><td class="num" data-page-node-id="0YhbXoTshngOTkSQjgNgFl">1</td><td data-page-node-id="61wygKDkQFEa7kZ3NssHXR">毒牙</td><td data-page-node-id="O0cqAiFO3bLutGiX9SyNJs"><b data-page-node-id="ZVvHUU620F1DFg2VX6M8zB">中毒 10 秒，每秒 8×λ</b>；再次命中刷新时长（不叠加，刷新）</td><td data-page-node-id="SM9Q8A3ZHL8QuZBuHNQ6eD">持续伤害</td></tr>
+    <tr data-page-node-id="kAZsxq7oj4rRK0hzMFkRSh"><td data-page-node-id="zB4KqWX0GrdYRyY2jI2myL">F08</td><td data-page-node-id="PEV6QuYHN529bGMCr8yGdS">大白鲨</td><td class="num" data-page-node-id="XKIsHLVDaPyAexftK3i15L">135</td><td class="num" data-page-node-id="h35NlMgiUchxunSHDQPHDQ">584</td><td class="num" data-page-node-id="HGruWSVUsNbtEzZoNJmSfl">3</td><td data-page-node-id="udyuDoe3HrnM1lTkwtQA1F">撕咬 + 冲撞</td><td data-page-node-id="CijmoVGpm2ZJmwc0kgGIuI">冲刺撞到目标造成 1.6 倍伤害并击退，无 CD 惩罚</td><td data-page-node-id="Zhaq6dRU7TRZjuhyC1vVfd">突进</td></tr>
+    <tr data-page-node-id="EAniyalgXjrJfzAmthISTK"><td data-page-node-id="21CryWGyXrZXpYARvGAIS0">F09</td><td data-page-node-id="5uKipRrqziwlMscLNdwIBp">蓝鲸</td><td class="num" data-page-node-id="c2203HADCJitjzkdsAcCGA">80</td><td class="num" data-page-node-id="jJFdfIl5PEQPrmxkWTBn5E">1150</td><td class="num" data-page-node-id="M6bICKWQtuNnnFQiE80a1p">20</td><td data-page-node-id="rxIGUC4abPaBR4qeaVYR4Q">鲸吞</td><td data-page-node-id="9ltfKEIMDXJUFucgYvAspO">吞噬体积小于自身 50% 的目标（直接击杀并吸血 15%）；唯一可硬扛一次吐息的鱼</td><td data-page-node-id="8wgcBfODOEtp99ErWioafN">坦克</td></tr>
+    <tr data-page-node-id="Haenn08QJ1n1ORsRTjMepe"><td data-page-node-id="2jBz9WZ213rH3plmem9dav">F10</td><td data-page-node-id="XHhSGmFykicyQfBfGHIdaJ">金枪鱼</td><td class="num" data-page-node-id="bQjZq98UIBKcORVvnEekTl">100</td><td class="num" data-page-node-id="P3zyBWKBR7SAi0j0dvpfTM">430</td><td class="num" data-page-node-id="eiPKKl7c3nCbR9UMueDrtk">2</td><td data-page-node-id="MZ4LtZDl0nDKBTcP6ExBNd"><b data-page-node-id="HUFO0HNN1W5hERNKDMjzLR">挥砍长剑</b></td><td data-page-node-id="lDfrmhQWbBKEtgDiEUckEp">不以撕咬攻击，用长吻挥砍：直线 1.4 倍伤害，可斩断浮冰一次</td><td data-page-node-id="Chh4zARq9JorEtA91INg0e">直线输出</td></tr>
+    <tr data-page-node-id="TSKe9qw1tY7faLGwcBbAEs"><td data-page-node-id="OjbyFzg7tTzJPVneAnNnOD">F11</td><td data-page-node-id="Yp3ppuUJnQynzUaWiUks4V">帝王蟹</td><td class="num" data-page-node-id="C4SapKoJoelHpN1MhnUYLX">100</td><td class="num" data-page-node-id="w5MI8jV27By6goORfbXepb">387</td><td class="num" data-page-node-id="64kOb07c5UdgAEvxc2280I">10</td><td data-page-node-id="8gK3cyVO6FKrg5ydDnIRvb">双钳夹击</td><td data-page-node-id="eBw6sgQfRdj7q2lbAAzkEV">命中使目标防御 −30%（3 秒）；正面受击减伤 20%</td><td data-page-node-id="d7weOJjWwjEEpQBCAIeAUK">破甲</td></tr>
+    <tr data-page-node-id="fyKfHeGrSM9AuvBsfLPwNB"><td data-page-node-id="49YM3se4NlLN3iEL5JMsvE">F12</td><td data-page-node-id="RUnsQ8P7UMNX4noapVm8jT">大王乌贼</td><td class="num" data-page-node-id="eV3Pj5rayf59lOy0CgwVnx">90</td><td class="num" data-page-node-id="pXruwus1NoupAye42lZa7m">300</td><td class="num" data-page-node-id="j6eT26a3f4y7xXqd1SUwGQ">3</td><td data-page-node-id="1qaNFShKMt7skHV1EsjfPF">触手鞭击</td><td data-page-node-id="J5UNGVn44rbnm83236lq22">长距离攻击（1.5 倍普攻射程），可隔岩石攻击</td><td data-page-node-id="j4hAzkRF7oRvNvZRSiNk6a">远程</td></tr>
+    <tr data-page-node-id="pUZTNc8It5IzlFtFeQyQfO"><td data-page-node-id="L3aW4eiT2wxFwqcb9wF4Jy">F13</td><td data-page-node-id="1ZnnJGvitInhHhAD59LiIk">抹香鲸</td><td class="num" data-page-node-id="5Jgc12e3E9idWSQJOBbhT8">128</td><td class="num" data-page-node-id="CPmMXdZHnTUf5tMHiHS1EP">897</td><td class="num" data-page-node-id="HpVFhDckRPsqG2ARBIRj3z">17</td><td data-page-node-id="ewGzjH6YIBZ2kqwVCXRURl">声呐冲击</td><td data-page-node-id="jbeKWNYZrPOH3enrE4lBFE">锥形范围伤害，命中被麻痹目标额外 +50% 伤害</td><td data-page-node-id="Ba4QpGDLizl2VvHxAiwr0J">范围</td></tr>
+    <tr data-page-node-id="Rj9AxlN0UJrQ05wmN6avAU"><td data-page-node-id="6p6rI8CYAocZaDFBiSQoXX">F14</td><td data-page-node-id="49JZRGdx2GDh1RqxPAsBLy">剑鱼</td><td class="num" data-page-node-id="JtYKsgR2gX3fx18KsdMnMY">132</td><td class="num" data-page-node-id="iAOCYEqqqvWQnWiDDTI0tz">573</td><td class="num" data-page-node-id="L4FqSUkO4yog43eANC9Gsi">8</td><td data-page-node-id="rNXemm6Lq9fL2X1p1TI6n1">长吻突刺</td><td data-page-node-id="La0L2WIoxDRfjPeE55OGgM"><b data-page-node-id="RWFJnIrD0Ib2aoqUOsTgJh">穿刺：无视 40% 防御</b>；冲刺距离 +30%</td><td data-page-node-id="Kf39y85Ae7dtDvPxmlA5V6">破防突刺</td></tr>
+    <tr data-page-node-id="5jAPXrNIFYPYbnJ2N6yBYm"><td data-page-node-id="aPA3RSRWCy7Y0q3qHYU5Hf">F15</td><td data-page-node-id="uK1eEi8z78C6Rmzp26z6dB">海马</td><td class="num" data-page-node-id="NrihoaKkjK5fonNBEEfkgI">58</td><td class="num" data-page-node-id="LJATEAP8ShlXO6Y8NTuwZC">437</td><td class="num" data-page-node-id="0VejvmsOngGMWQUjTJfU7V">2</td><td data-page-node-id="GpaNRNMyDNdCdKCo0XxHpY">卷尾缠绕</td><td data-page-node-id="NpyVSoPDNGZH4EsAK645oJ">防御姿态：2 秒内减伤 50%，期间可移动不可攻击</td><td data-page-node-id="OHc0XIqlDjmfivTzs2E2Zy">生存</td></tr>
+    <tr data-page-node-id="uCP0SkSJOFZWfXXHljJXGQ"><td data-page-node-id="PFDIPmvPRY9SvuDCVLCIEz">F16</td><td data-page-node-id="bBaKQcVBenljfdi3SeFPfg">海螺</td><td class="num" data-page-node-id="3e5Fqk436E0AjmHqUGypqB">57</td><td class="num" data-page-node-id="jlF4KsMnkJr7DEeEaHPC9n">243</td><td class="num" data-page-node-id="CQGRzpf78lW6iDCLlPSynG">13</td><td data-page-node-id="h88OcYsatPxLBpJnSdcLIu">音波</td><td data-page-node-id="WKoJY0PIBUL7FbmkC9WJPa">硬壳：受击减伤 25%；技能音波使范围内敌鱼减速 40%</td><td data-page-node-id="altD6BFzdbcyC1KjR7nAB7">辅助</td></tr>
+    <tr data-page-node-id="aQBMDTsM38w8r4gfT3Ls89"><td data-page-node-id="u5f50ucE92ZrdavNzElEy4">F17</td><td data-page-node-id="dyrryVVTwHt8eG8nn1M2UE">虎鲸</td><td class="num" data-page-node-id="QpbqI0RW6k2uM45nXot7Ma">140</td><td class="num" data-page-node-id="VIFrq24m9lJOuL04LTFFUz">774</td><td class="num" data-page-node-id="XCJevy4PaQUryx6HizIEYO">3</td><td data-page-node-id="2irFmwFzXmOijYOgSkoroK">群猎撕咬</td><td data-page-node-id="2SqPRodyByTIe7qYEF02TK">对生命低于 30% 的目标伤害 +30%；击杀后 2 秒内攻速 +20%</td><td data-page-node-id="I4RYqmkSGJyynLdE4FoPnT">收割</td></tr>
+    <tr data-page-node-id="IJsH1pBC7741ZedBVXSNEH"><td data-page-node-id="zbJyuBdPwyCVHYFWuBrRfX">F18</td><td data-page-node-id="6aeQT6pH6IxozuHpBs4QI5">玳瑁海龟</td><td class="num" data-page-node-id="G2aaUZKCrFTYgw5SiqFX0u">98</td><td class="num" data-page-node-id="NM4dx83vqq6DfPLWkjAXE3">570</td><td class="num" data-page-node-id="3LjCkLmykeMCAsiP9qOtFK">15</td><td data-page-node-id="HDdJz3gafppOQ8SJEpWw9m">喙咬</td><td data-page-node-id="nOspkuvZqpPGdWlbXnCaVx">甲壳格挡：正面 1 秒内免疫伤害（CD 8 秒）</td><td data-page-node-id="yjEjge0m9fvqqOxQvKIagT">格挡</td></tr>
+  </table>
+  <caption data-page-node-id="5FoYS9atXb3QEU6MLuxxDe">F14 剑鱼、F15 海马为原始需求中未命名的两条鱼（攻击 132/血 573/防 8；攻击 58/血 437/防 2），占位命名待策划确认。</caption>
+  </div>
+
+  <h4 data-page-node-id="EwaNcqL9EsxvxWZBvDzQ38">超凡鱼（击杀同类 10,000 只解锁，100 级后刷新，7 种）</h4>
+  <div class="scroll" data-page-node-id="iD5F24hV5mzq2vq3rqXg1H">
+  <table data-page-node-id="0Ybgjn4yrbdBb7F2WnAIRB">
+    <tr data-page-node-id="oJ84uzQg4QqEFKtY8B6HpO"><th style="width:52px" data-page-node-id="holfUDOU6GsR5gX2EJLI8m">ID</th><th style="width:100px" data-page-node-id="NR5Fy8dy6xi7wYPQnAkpuJ">鱼种</th><th class="num" style="width:66px" data-page-node-id="GtrIF55yNmPYpcCyFJv5mH">攻击</th><th class="num" style="width:66px" data-page-node-id="e0OTZzTc4sGTynIcVTTZKl">生命</th><th class="num" style="width:66px" data-page-node-id="z7g04n9McvTQbsWxjiEeDb">防御</th><th style="width:110px" data-page-node-id="DGMsgDUTXz4AmCHLCcBFEN">攻击方式</th><th data-page-node-id="JfblfGqJH1Q2lAGqJaThBN">技能 / 特性</th></tr>
+    <tr data-page-node-id="Gv6R1ZLcZSctVYeSjs1XAz"><td data-page-node-id="OyVl3wBhZZBkTZgZkraNWl">F19</td><td data-page-node-id="fVujmRNRmoQvlEvJqoAZWg">巨齿鲨</td><td class="num" data-page-node-id="qcAxglNNUt8Wm2wTOQsdd0">158</td><td class="num" data-page-node-id="dSQkoJtQA3fe9Ah63x0OjF">837</td><td class="num" data-page-node-id="qpPrDpByeuYFnSQekPbkuo">5</td><td data-page-node-id="xP2LJEHyCcTUFNTzWJ7WKh">巨型咬合</td><td data-page-node-id="5qngyhz1jBg6xTYCukQjv5">单次伤害最高的普攻；攻击附带 0.5 秒硬直</td></tr>
+    <tr data-page-node-id="CD8NFLXMeP96CfmpO9UPan"><td data-page-node-id="FB3PEztxDMFsUCvjzoVEHM">F20</td><td data-page-node-id="6M3NdtlgHB6GnYyUA3k0ny">邓氏鱼</td><td class="num" data-page-node-id="vGQGiBjSqpWTJrMr2gkYLN">153</td><td class="num" data-page-node-id="gYMLMoElm5YoElNSdDOHGP">745</td><td class="num" data-page-node-id="qCSfax5IA5JybhAXP8wSgD">23</td><td data-page-node-id="2LtLzomhH2TR6LBE8ULdAt">头甲撞击</td><td data-page-node-id="Hw3iBTaEapom1GHAizy0RV">最高防御；冲撞时免疫击退，撞墙产生范围震荡</td></tr>
+    <tr data-page-node-id="9G4LrdxGefJhTXRTviJ6pW"><td data-page-node-id="50loR2lkuSgsGR2KZWeOVf">F21</td><td data-page-node-id="r7aIl3OdNkR1DMWat7KO88">沧龙</td><td class="num" data-page-node-id="JCiQz0tBFiMMiPox6X9RGa">157</td><td class="num" data-page-node-id="7t6YBTpGX9g8aQW0ny9tJo">845</td><td class="num" data-page-node-id="4no6OZe4zpoq4mGBJrfKjS">3</td><td data-page-node-id="L3xkxzr1NDscAfmPLLS1jP">死亡翻滚</td><td data-page-node-id="T68VeAQVGmWiUuBCN8nc8i">技能为旋转撕咬，持续 1.2 秒，可多次判定</td></tr>
+    <tr data-page-node-id="KMNYjTE3nooKoWPwYZAK1A"><td data-page-node-id="ZYBIzGVE9RJMHF6FMXwMFy">F22</td><td data-page-node-id="6R0QA7y4BnQqDJA6erLpN9">房角石</td><td class="num" data-page-node-id="zMXgy2NfLAKc9srg5snCZp">137</td><td class="num" data-page-node-id="kq2dCFu46cQR00dpYrK2bb">784</td><td class="num" data-page-node-id="fKBUd39D1DFkGTE5mGmEA4">10</td><td data-page-node-id="kT1JbhmVuBbPGgXcUsd0yF">螺旋壳撞击</td><td data-page-node-id="jGX9oc6U5Z0cIe7ubZaD2i">触手多段攻击；螺旋壳提供侧后方减伤 30%</td></tr>
+    <tr data-page-node-id="Gw3wUaS87cn0GGY1GjNjlI"><td data-page-node-id="kJJgIMSavFHXg9tTX7lgeS">F23</td><td data-page-node-id="Ozm2fxvukseLSrlEwuSNtk">板足鲎</td><td class="num" data-page-node-id="tBJDFgoBt2onHyjkiM5kLA">123</td><td class="num" data-page-node-id="wqQZGumfJlS2Bn0FK2OC9v">687</td><td class="num" data-page-node-id="p6GAn5CZgi2xjOasQ6D0W3">18</td><td data-page-node-id="2OzLhXzbrR7ORjjy661mRi">尾刺</td><td data-page-node-id="KT3HPOtqsIyuVHYHJTQya7">尾刺附带中毒 + 麻痹双状态，是唯一双控鱼</td></tr>
+    <tr data-page-node-id="zkomQ3FikFvaD4ygzAnYtI"><td data-page-node-id="jeUykAVAmfq31CbXAB04IM">F24</td><td data-page-node-id="TsEuUqJ0JJr3BaGFcuPl0c">史前齿鲸</td><td class="num" data-page-node-id="D7SzGk33JAcmbMOfuWChU9">100</td><td class="num" data-page-node-id="k8rolf4aNjO2kfa90LjaKm">800</td><td class="num" data-page-node-id="PHkUplg8ljJUDtNTmc55YI">23</td><td data-page-node-id="11DigJJydshYZycgrpwjg7">回声定位撞击</td><td data-page-node-id="npFIvcDOpiyrAhnhI8SCNV">标记目标 5 秒（显示轮廓），对标记目标伤害 +15%</td></tr>
+    <tr data-page-node-id="V3GexqpOjYEAsEBnX5QkIv"><td data-page-node-id="t3TMT740mpkdvSOYk035UT">F25</td><td data-page-node-id="hBoa5pp07KbEd3Rcw765fY">泰坦巨蟒</td><td class="num" data-page-node-id="zp2XypnIWYEZDDxRclc4UE">123</td><td class="num" data-page-node-id="3BLE0KXXqRynqSfgOzNG5q">748</td><td class="num" data-page-node-id="Hn9YUwHeECDyXobTUWYFTy">7</td><td data-page-node-id="YMBZfgoDxZFGrX1975QRyj">绞杀缠绕</td><td data-page-node-id="MhA1s1ZBufNII8i68LIVKB">缠绕期间持续伤害并禁止目标移动 1.5 秒</td></tr>
+  </table>
+  <caption data-page-node-id="Qjv2G2WAIoMSyt9mylfsRU">F22 房角石原始需求未给防御值，暂定 10；F23 原始名"读针海蝎"，按板足鲎（巨型海蝎）定名。</caption>
+  </div>
+
+  <h3 id="s5-4" data-page-node-id="xUEcnOKe4CiLYhEADufXjt">5.4 Boss 数值与技能</h3>
+  <div class="grid g4" data-page-node-id="pea7wGzWJLWRHWmh19k3f2">
+    <div class="card" data-page-node-id="mJcRCYoO40SaFc4i2fAZI9"><h5 data-page-node-id="7YFzBd4qv2YAqtHUfVMqb4">基础攻击</h5><div class="kpi" data-page-node-id="00vCfLImFBWAtjYtL7h2k1">388</div><p data-page-node-id="la3SQBqoGbDAMEXbg2RMms">300 为早期草案值</p></div>
+    <div class="card" data-page-node-id="uuWY8h20v02bW9VlVayYEj"><h5 data-page-node-id="RhT8BB1ZKFKfonfjXekWke">基础生命</h5><div class="kpi" data-page-node-id="DFmyZoDnqf3fNGKi52dJpb">2324</div><p data-page-node-id="H74wevdfRSD81cPlvFtcA8">2000 为取整草案值</p></div>
+    <div class="card" data-page-node-id="EcBRrQmMEQhPZvuuMHuclR"><h5 data-page-node-id="RpS1DZnDRnfVX68jzXwW2d">基础防御</h5><div class="kpi" data-page-node-id="LtDdDiIsDPFiTdh1ux1GTb">50</div><p data-page-node-id="ooGMPkdA9j4bipDIPwi8JM">遗迹标称值 150</p></div>
+    <div class="card" data-page-node-id="c31h5DsHhxasHeqdC7fffz"><h5 data-page-node-id="Ljq4KjEakghOGSO1RRcrxm">出场等级</h5><div class="kpi" data-page-node-id="XF2x5B6H4I6xto74hwnebs">300</div><p data-page-node-id="tyuDTikwj5qLPBExQytVwP">与玩家上限同步</p></div>
+  </div>
+
+  <div class="scroll" data-page-node-id="JiQRAinZFy9f4B0toz8SCl">
+  <table data-page-node-id="rpOuYaUTmZJhcTWBgAPPbK">
+    <tr data-page-node-id="y1vQXWA7DG5G7lRR8B3iRi"><th style="width:120px" data-page-node-id="V8PWBdwBXvCb8rxond1Lpq">项目</th><th data-page-node-id="9SDSXNttNXFJh3KbY7lHNK">规格</th></tr>
+    <tr data-page-node-id="QNVEeyi3sqlSAizALSkRjB"><td data-page-node-id="D6eUvPBZA6kOrxGvrlcs2k">身份</td><td data-page-node-id="CnPlJFasSKlbnZB6V5mDMJ">泰坦级污染体「核能巨兽」，名称与等级固定，不可被玩家解锁或使用</td></tr>
+    <tr data-page-node-id="t6d0CiGPEJbEcDDU6Nxlof"><td data-page-node-id="yz4ijUlBn08OHCgJHyJ536">实战面板（L300）</td><td data-page-node-id="pBvTVJG1uCbGVsTaqgMoFQ">攻击 <b data-page-node-id="CYdMNkLhlfiETiemCwg6Ex">3868</b> ／ 生命 <b data-page-node-id="713SMWkvbmzFlVQbG60L8x">23,170</b> ／ 防御 <b data-page-node-id="dkvBEPPeCQZSNlkzLUFnM1">498</b></td></tr>
+    <tr data-page-node-id="h51wJ14aXQ0DefMNYGG0pa"><td data-page-node-id="Y5mVeLlGSDHFfnODuHtv4A">普攻 · 冲撞撕咬</td><td data-page-node-id="t4ImdrqR3N9Io7i5gehMLb">前摇 1.2 秒（红色扇形预警），命中造成 1.0 倍攻击伤害并击退</td></tr>
+    <tr data-page-node-id="oQHOUZB3c8cD02FCODqrYn"><td data-page-node-id="MwXFtioTR63rXOej2k2ywK">技能 · 粒子吐息</td><td data-page-node-id="H0Mk3G5mUZlmz33eEDlnSB">蓄力 1.5 秒（蓝色核心由暗转亮 + 光束预警线），随后射出 1 屏宽蓝色光束至屏幕尽头，持续 0.3 秒；<b data-page-node-id="8Tw6GBLB1AhyIC9de3iYyZ">穿透全部目标、无视防御</b>，基础伤害 800 → 实战 <b data-page-node-id="h999Tm5PrnGFxK0fb91Gwk">7976</b></td></tr>
+    <tr data-page-node-id="hLvIE1x02eLWToEKWdP8U3"><td data-page-node-id="nARk16FxjUq91wF0oQaOA5">弱点</td><td data-page-node-id="xP8ZSwxYlTVMuKV4gt6sQj">背部蓝色核心，受击伤害 ×1.5；吐息后摇 2 秒为核心暴露窗口</td></tr>
+    <tr data-page-node-id="1BKiuczwzJgW7PbrJGpnQM"><td data-page-node-id="EXzx3GUK1H67INaYQ7Azh9">召唤</td><td data-page-node-id="6RbtysNh0OKL3b7VEJRzAj">P1 每 10 秒召唤 2 条污染鱼（等级 = 玩家等级），P3 提升至 3 条</td></tr>
+    <tr data-page-node-id="IYCZeOA85CvkSnET54iWeB"><td data-page-node-id="lKoke1fwmOUpu2T0k7i7aK">掉落</td><td data-page-node-id="ggMvKnkbmQfiMz5wzA3qJU">无经验、无解锁、不可重复获得；仅触发通关与称号</td></tr>
+    <tr data-page-node-id="cCDo1MilNl8VHWXCjphTp8"><td data-page-node-id="oRCK6fbVl29lVL6FbOCNKP">预期战斗时长</td><td data-page-node-id="A3M4beFG6pI6c9MOyjTmB2">60–90 秒（实测建议按 5.5 将血量系数调至 0.6，压缩至 35–50 秒）</td></tr>
+  </table>
+  </div>
+
+  <h3 id="s5-5" data-page-node-id="eAWHnUJhCETQ3R92SWbu5p">5.5 平衡校验与调参</h3>
+  <h4 data-page-node-id="rPhCBors7TbrBP3D7GbGHq">关键对局验算（玩家 L300 · 大白鲨）</h4>
+  <div class="scroll" data-page-node-id="AAM6C9Hy364bqiMtFjC4qz">
+  <table data-page-node-id="Ei8SSrPz1wX5l55x9GuDXm">
+    <tr data-page-node-id="Dc4FUnxqkbyG2C5nD42nCt"><th style="width:220px" data-page-node-id="9P3VGIMS5NGzDENvKFb8lN">场景</th><th data-page-node-id="kebxtF9sBozA6EkpfUqK30">计算</th><th class="num" style="width:130px" data-page-node-id="wUmpUDW4UjoSZ4GbPlqGQF">结果</th><th style="width:120px" data-page-node-id="Elaixm8rIrIFWwPykHAQ26">手感</th></tr>
+    <tr data-page-node-id="rfVdwZM6pGBCOmgwYNI3Nt"><td data-page-node-id="zBtSY3Mdz3LP4O16YWzjVx">玩家面板</td><td data-page-node-id="EN5DxDE0Bbs7pmZ8MXziEu">攻 135×9.97 / 血 584×9.97 / 防 3×9.97</td><td class="num" data-page-node-id="L2DS2HCxfBeMrNeqTeAqWS">1346 / 5822 / 30</td><td data-page-node-id="f2Fq54U71R4v5EU5FGjcXy">—</td></tr>
+    <tr data-page-node-id="xUPcg2xxT4NDYHKbe50qMY"><td data-page-node-id="fj0aGgYNFwcH9UGJMNSyAI">打 Boss（正面）</td><td data-page-node-id="rmtjtAoHUDlc6JLlHkaNWV">1346 × (1 − 498/618)</td><td class="num" data-page-node-id="5XAYDwaap5HbqubBWAaIYx">261 / 击</td><td data-page-node-id="U3E108lTUfazWAz29v6Aub">约 89 击</td></tr>
+    <tr data-page-node-id="nshJSpcgQfKl669gM7r99H"><td data-page-node-id="FR3dPrEIpus6VQdHpzfzsP">打 Boss（背部核心）</td><td data-page-node-id="BsfC8aYhfglLju5hY4Phsg">1346 × (1−0.806) × 1.5</td><td class="num" data-page-node-id="7EDllHOOeMiAgrQ1g2febW">392 / 击</td><td data-page-node-id="k2K69SE6p4iLgPigCdZfFV">约 59 击</td></tr>
+    <tr data-page-node-id="aojq3lHYuDhoGN8Or6eyMV"><td data-page-node-id="W6ZP9uAGGp5reqTS0bgvmt">挨 Boss 普攻</td><td data-page-node-id="o9ahIFzmIYF3oAX4ZUG08a">3868 × (1 − 30/150)</td><td class="num" data-page-node-id="kCl8V9vBFVKaavTvE9Npox">3094</td><td data-page-node-id="NgoSzd5CADAmbbjncgc6R3">2 击致死</td></tr>
+    <tr data-page-node-id="dRrBvrvEFBrMtGcsKAe40J"><td data-page-node-id="V9ffpiRrPMnMEtayk4rOk2">挨粒子吐息</td><td data-page-node-id="0ROQi9Vrdo8NSkW7tQ2PnZ">7976（无视防御）</td><td class="num" data-page-node-id="aB0rCJBzKEiC8i6PU3Dzsc">7976</td><td data-page-node-id="1aH62fjonsK90ClJJJuQQb">1 击致死</td></tr>
+    <tr data-page-node-id="2jY767E7VoGzFXhdlJyZSa"><td data-page-node-id="u47IeawFI2YQk6Utkwj3sf">打普通深渊鱼</td><td data-page-node-id="bEZg11jkmV7szruReHO3p8">1346 × (1 − 35/155)</td><td class="num" data-page-node-id="J75XVvGmDAL8z9pGod6B8D">1042 / 击</td><td data-page-node-id="FDHbpkXfTve3orJI2UkvdI">3 击击杀</td></tr>
+    <tr data-page-node-id="v1tEGmRLXQQnCz554tcl2L"><td data-page-node-id="kAToR3JLApqwmSLC3gnJ3W">换蓝鲸打 Boss（背部）</td><td data-page-node-id="yjdWrZLml8ML8FG5wYpFVg">798 × 0.194 × 1.5</td><td class="num" data-page-node-id="4xADC2JFKJgudRr65Tk6tn">232 / 击</td><td data-page-node-id="4v1OsFzdec22C6FAod7zHi">约 100 击，但可硬扛吐息</td></tr>
+  </table>
+  </div>
+
+  <h4 data-page-node-id="Y2UZKtbvXTLGh8kHuIJetz">可调参数（全部走配置表，运行时热更）</h4>
+  <div class="scroll" data-page-node-id="5AkZBfBP3sSe2BrF4936dy">
+  <table data-page-node-id="ttY70tRu3zk0VjgvDb46Q5">
+    <tr data-page-node-id="HUjykqNnKVg9rNCWUG6Aor"><th style="width:230px" data-page-node-id="b2EhoCSylc5XHRxEhBRrhj">参数</th><th class="num" style="width:90px" data-page-node-id="mYU6uTWZqEu9dtYapcpFOY">默认</th><th data-page-node-id="AUTMBJ3PJwQ5s76JUGOlp8">影响与调整建议</th></tr>
+    <tr data-page-node-id="0YYohV6yAI8L2KP9jXgQrL"><td data-page-node-id="yqeda40BPKRWRh3PI3Fvk2"><code data-page-node-id="FlYXHjb7pveBo6xRN7AZAD">growth.levelsPerPoint</code></td><td class="num" data-page-node-id="iuHYnJqrH6byDUAg11KtNe">0.03</td><td data-page-node-id="JxE7icKeQ5h3xaOdyhfHwD">每级属性增幅。调高加快节奏，调低拉长局时</td></tr>
+    <tr data-page-node-id="xjNiyexQAVDHG8e7NyrDU2"><td data-page-node-id="UuTw35OfNAiTcSs93E1yrK"><code data-page-node-id="434AMTZ4463mkuGuVMZVKr">combat.defenseK</code></td><td class="num" data-page-node-id="jPlK98oeCGx3FYGKV5MNp3">120</td><td data-page-node-id="8mt2qdhGydVQx9dyDXCpN5">减伤公式常数。调高则防御更"值钱"</td></tr>
+    <tr data-page-node-id="UcoSo8e7RSYHBtdodMDDRY"><td data-page-node-id="hOiaqbLiPAPCGjQ9niNclQ"><code data-page-node-id="vqhCSJuzgZuLob0MgvCpji">exp.curve</code></td><td class="num" data-page-node-id="HBUVNZwAebvoLFUWWgGweV">"B"</td><td data-page-node-id="xkcT7pIxfkCMZTeZm0YFr5">A/B 切换</td></tr>
+    <tr data-page-node-id="Bo03PWGJjXvPtfvaccwu9E"><td data-page-node-id="9Etmf4CFDYkyLRDCWTkTU1"><code data-page-node-id="N63Ayd1kPUmBD3YVMrIHOF">exp.perLevelFactor</code></td><td class="num" data-page-node-id="SBaPsqBHef3XJpi9aqLiZa">20</td><td data-page-node-id="XDY3fkAyC5xnUBHI2IU9sc">击杀经验 = 目标等级 × 该值 × 稀有度</td></tr>
+    <tr data-page-node-id="hWYu8J3ykuXlw0DhLheXWZ"><td data-page-node-id="oeRYpiOyWQgy3ihVsEeAJR"><code data-page-node-id="XCJIfWAw71naH3wAts3AAk">boss.hpScale</code></td><td class="num" data-page-node-id="cddcNIL3O1raA2rJq9Ytew">1.0</td><td data-page-node-id="Nse2PDrAmvFMCCo5pxdr8G">实测建议 0.6（89 击→53 击，节奏更紧凑）</td></tr>
+    <tr data-page-node-id="pE1t14VHGJxU9VcU6TuGmV"><td data-page-node-id="BovYGjyqvzfOiDU2DVhXVf"><code data-page-node-id="uPQdxjFuJBx68IU4U5pPTI">boss.beamBlockedByTerrain</code></td><td class="num" data-page-node-id="6zmDcMK5IPsJFRD1Nxx9I8">false</td><td data-page-node-id="uzw1U9bx2DsbIRt9jrOUpv">true 时岩体可挡吐息，显著降低难度</td></tr>
+    <tr data-page-node-id="9scCwcMure1r3Be8pSBkhP"><td data-page-node-id="y4I33bDX2sMEZfDBwQBvff"><code data-page-node-id="OVEbBhJbgtKpW57eJ1GAgh">relic.inheritRate</code></td><td class="num" data-page-node-id="V1sOG3HftFadvXOD8fyBSo">0.1</td><td data-page-node-id="H5JJrQ8W4lWnQkI2NindLE">遗迹属性继承比例</td></tr>
+    <tr data-page-node-id="W4Hi9N8aHbGBLx7lXXGdBb"><td data-page-node-id="N3tlpJUuqiWqHVu0JQXgtG"><code data-page-node-id="zojo12SgtoLcE81FXlIcJY">spawn.maxAlive</code></td><td class="num" data-page-node-id="qDI6dH0mGq6nPdAXnwjYjw">32</td><td data-page-node-id="jWY0vJrXhDYzPGyI5xLdGt">同屏敌鱼上限，按形态阶段递减至 14</td></tr>
+  </table>
+  </div>
+</section>
+
+<!-- ================= 6 ================= -->
+<section id="s6" data-page-node-id="SD5zOOVZ2Mo7NibLZudb38">
+  <h2 data-page-node-id="6i9O2hG1Y0BGucPfQmMaKM"><span class="no" data-page-node-id="MCKscrqq7hWeICjbvee3gE">陆</span>关卡与地图设计</h2>
+
+  <h3 data-page-node-id="zNA9VAz7U7ngBSv6Udq61B">6.1 第一海域空间结构</h3>
+  <p data-page-node-id="IAPbJSLFB1EVRQPEhl2Ktg">单张横版地图，总宽度约 <b data-page-node-id="OkW1UZkhCS2LhCiYNAztJv">9 屏</b>（约 12,000 px），纵向分四层。玩家随深度下潜横向推进，形成"上行—下潜—回游"的往复动线。</p>
+  <div class="scroll" data-page-node-id="UhfvEuCYqgGbHIQYv6Fyhf">
+  <table data-page-node-id="7gWFuQJRqDtPyEPfUgy2Is">
+    <tr data-page-node-id="MVHpwCLy4cBnqUpv6AueKl"><th style="width:100px" data-page-node-id="dRbziIIA7i6ZQvAMbfCCH1">层</th><th style="width:120px" data-page-node-id="Ivl9PFltAGkMDBD4B1yppp">深度</th><th style="width:120px" data-page-node-id="iMrutJpIjbJcc9BdRHa2FF">高度占比</th><th data-page-node-id="9Jx71gwikm5G8OdEqh1FdT">内容</th></tr>
+    <tr data-page-node-id="sjop1PcW7wduVwvXowWWT5"><td data-page-node-id="FgKeHg4IdIXPN6d7AAjOHL">海面层</td><td data-page-node-id="Itm5q9uomuat7mA738fTjN">0 m</td><td data-page-node-id="wSvJ7IG9ozWEnaBbTZDeVP">10%</td><td data-page-node-id="02A03hzGD3BCygYH8CJITg">水面波纹、随机浮冰（3–5 块）、阳光光柱；可跃出水面</td></tr>
+    <tr data-page-node-id="JDuTb7wSpEde2Vmm9DNIJy"><td data-page-node-id="I3n4FT0jHEOwUYYRtLwxUu">浅滩 / 珊瑚林</td><td data-page-node-id="YAFCVYHe8Ouis3Gnke4HhA">0–200 m</td><td data-page-node-id="XUdKzSauxYdu1NOmQDmb7y">25%</td><td data-page-node-id="V6CzzIJL1xKKoezIBxHMnW">珊瑚、海草丛、小型岩体；基础鱼密集；第一处遗迹</td></tr>
+    <tr data-page-node-id="PwhL12zNQJQ1YMx7J8lL2l"><td data-page-node-id="TRkWXuS3ORVyUy18we648r">中层暗礁</td><td data-page-node-id="PYTUjr2tgDawcogqQsG1HB">200–800 m</td><td data-page-node-id="FvcnNPreZ5YjrX45J9QQMx">30%</td><td data-page-node-id="kgnf06GFhm8lnWEwraJRN9">大型礁石群（密集掩体）、常规鱼群、水晶洞口分布区、第二遗迹</td></tr>
+    <tr data-page-node-id="9LfebzgQgFEiDZBXxMLmKY"><td data-page-node-id="6pvhQGhohEucOgnuhtloRw">深渊裂口 / 海床</td><td data-page-node-id="UXIgtP7u2h4eVVgTUwl73h">800 m+</td><td data-page-node-id="6DlNxBUaDmDK9anW3G5bsW">35%</td><td data-page-node-id="Lmb1saf3JLQDH5jCUXD9pV">海底岩石地面、遗迹三、Boss 战场入口；超凡鱼出没</td></tr>
+  </table>
+  </div>
+
+  <h3 data-page-node-id="uRb6VxgKBFE4UmKjoaNUYe">6.2 生成规则</h3>
+  <div class="scroll" data-page-node-id="J4U7J0CjAG0Smfc89YW189">
+  <table data-page-node-id="i8UlfF5I1GmI7OGcXH7K0G">
+    <tr data-page-node-id="Y5IoDSOHFPGszwJF0iD7eK"><th style="width:150px" data-page-node-id="CA9RUDBW3hE9bdvjqMFGCf">物件</th><th style="width:100px" data-page-node-id="wxVPBc9x1FcO3eryigtZDu">数量</th><th data-page-node-id="KQDZRFHLF5my91PwIHNkb3">生成规则</th></tr>
+    <tr data-page-node-id="VXujLO8ozsiYgX5mG9gyjx"><td data-page-node-id="ATTfldgOnlZMZk8Bx6C5bi">水晶洞口</td><td data-page-node-id="2rnhpgUFvuACaRaeIUm4ZS">2–3</td><td data-page-node-id="8zbTy7sYRLQhvifaoZqpGH">随机落在海床层，间距 ≥ 1.5 屏，保证互不重叠；洞下通道生成连通图（必有一条主通道串联全部洞口，附加 0–2 条支路）</td></tr>
+    <tr data-page-node-id="Wo6I8L7gZ7HuyD6XtdctyA"><td data-page-node-id="k2ROAcSbiLq4VbawRUSgxH">水晶</td><td data-page-node-id="UaJNjxfQH5mpfcHDMvPyXA">= 洞口数</td><td data-page-node-id="u5rgZjf3EEaN9PoKkDd7lx">每个洞内 1 颗，颜色不重复；蓝/紫/金按 5:3:2 权重分配</td></tr>
+    <tr data-page-node-id="CCCoDU28FovGr8tWpnunbL"><td data-page-node-id="pBH03nmoGnRoE8Atm7KS5O">遗迹</td><td data-page-node-id="U5e3qq2FNOV2FkMAyPpJdp">3</td><td data-page-node-id="mFaGier2uvmMAHuG4FIAOg">固定点位（浅滩 / 中层 / 海床各一），非随机，保证每局必经；外观随机挑选三种残骸皮肤之一</td></tr>
+    <tr data-page-node-id="MfhYMAxPmQlkS9nhNXs0SA"><td data-page-node-id="bxRUnFnJN6fi2MMAwXg5kc">浮冰</td><td data-page-node-id="UPVoHeKurs7mGJu4JcUFJE">3–5</td><td data-page-node-id="PFqIk3EQd5xNc2ZYrYeoRa">海面层，随水流横移，移出屏幕后 15–25 秒补充</td></tr>
+    <tr data-page-node-id="A0Qry555JHxbZyFu5zid9I"><td data-page-node-id="wFJzFhpzjPYnimEDTsDinY">岩体</td><td data-page-node-id="DEJF8Zgo9TYDAcPEIS27zL">40–60</td><td data-page-node-id="6z8ZTZ3dGeOYgK8oXxkXUW">按层级密度曲线随机摆放，保证任意两点间存在可通行路径（先用 BFS 验证再落盘，防止封路）</td></tr>
+    <tr data-page-node-id="E44AbgVt2ZPslyzplYBXDU"><td data-page-node-id="aMAugX0sKPyhJ7rS2ExuBW">装饰（珊瑚/海草/贝壳）</td><td data-page-node-id="0VALH3HHHREuIuDl9Iu0NI">120+</td><td data-page-node-id="r0s0QNjA6FwRrB6juvqMYz">纯视觉，无碰撞，走图集 + 随机缩放/翻转，不参与对象池</td></tr>
+  </table>
+  </div>
+
+  <div class="callout" data-page-node-id="AJawRfycjcOK1x2rHnWaFl">
+    <b data-page-node-id="g5F6hIfEL9BgMgHmpfs80O">连通性校验：</b>地图生成后立即跑一次网格 BFS，若"入口 → 全部水晶"不可达，则重新生成岩体（最多重试 5 次，仍失败则删除最密区域 20% 岩体）。这一步能消灭 90% 的"卡在岩石里出不去"差评。
+  </div>
+
+  <h3 data-page-node-id="Xwvo7SPXCGAJVGEymu7iGb">6.3 刷怪表</h3>
+  <div class="scroll" data-page-node-id="hZfuIdfwYseCanC6KTTv4j">
+  <table data-page-node-id="GkqP0AImFA7xCNf8HG0nNR">
+    <tr data-page-node-id="CDiB4uOY6YET5t9lVSTE1r"><th style="width:130px" data-page-node-id="62go3pLiClLrV76s0lO1rm">区域</th><th style="width:150px" data-page-node-id="QqMK2wxkm2LcisEJ2Tesjz">鱼池</th><th style="width:120px" data-page-node-id="yXkg8o4UpO8KEzf64PoNo6">权重</th><th data-page-node-id="asJf52Gv8HVZcDFlpGPAvZ">说明</th></tr>
+    <tr data-page-node-id="EkQiZ2mTki6ar5ERnRtH5o"><td data-page-node-id="s0lVHmEQFdyXnswKr1O9kk">浅滩</td><td data-page-node-id="l7Csd8Bpm5iZGMovUES1il">基础鱼 + 灯笼鱼 / 八爪鱼 / 海马 / 海螺</td><td data-page-node-id="6GGCKWHSwoD8nUaezrFuyi">每分钟 40–60 只</td><td data-page-node-id="gm23SzstqmxqOE1VlJPSuh">低威胁，供快速升级 1–40 级</td></tr>
+    <tr data-page-node-id="dFPoBDWFmAm7fygP7hKyE8"><td data-page-node-id="uR0njmgwjNfe74aYNh7gOF">中层</td><td data-page-node-id="VcQRoLlE9nauec4Np88PwB">常规鱼（含大白鲨、金枪鱼、帝王蟹）</td><td data-page-node-id="32ZHgxcHangQ02gWiellA5">每分钟 30–45 只</td><td data-page-node-id="bAlMjhshXgiZXcguCOaYlP">混合编队，开始出现 3–5 只成群</td></tr>
+    <tr data-page-node-id="D55WbEYYTaDZ5CXdJfdCCE"><td data-page-node-id="inV2zfafQ4l0zVckRScNSt">深渊</td><td data-page-node-id="9lwSmbQzEyeC4PTvYFoWsg">常规鱼 + 超凡鱼（玩家 ≥100 级后）</td><td data-page-node-id="tIGYsjuiEZkW2iE9QLSaMv">每分钟 20–35 只</td><td data-page-node-id="G4OnhXCazxhGpCaqULFji7">单体强度高，单只经验高</td></tr>
+    <tr data-page-node-id="X2EPN3aaEtnoydM4hbf8xM"><td data-page-node-id="c3IZwuXFks6gG70btJeGLI">水晶洞</td><td data-page-node-id="HSHTJPEH7Uj5tJa6SNPgWb">常规鱼</td><td data-page-node-id="cIQNuDBXwrf5WXRhCVSH1Q">每洞常驻 4–6 只</td><td data-page-node-id="3KfXbtiRvt73e4xLOPOHEu">等级 = 深度等级 +20，护卫水晶</td></tr>
+    <tr data-page-node-id="dYotKvqcXW26McCvh4TzFx"><td data-page-node-id="HXSANjR0VSZ25ci05VHHC3">Boss 战场</td><td data-page-node-id="Lp3W1Ghqrb0iNVXi21u2w2">污染鱼（Boss 召唤）</td><td data-page-node-id="8w84PTYGFxYdRH5t7UBIQY">按阶段 2–3 只 / 次</td><td data-page-node-id="TLWyCTobgBDBq1F8te1WuP">等级 = 玩家等级，血量 40%，用于打断玩家节奏</td></tr>
+  </table>
+  </div>
+</section>
+
+<!-- ================= 7 ================= -->
+<section id="s7" data-page-node-id="GWbxs1rh4MJaCuL6K8qbqp">
+  <h2 data-page-node-id="5ABnu5qaIBWRIiOx8BKs0G"><span class="no" data-page-node-id="b2jRIxtXu9wTBFubXKl2Oi">柒</span>UI / UX</h2>
+
+  <h3 data-page-node-id="hqghJED7GLyTVFQVZ7Gcm1">7.1 界面清单</h3>
+  <div class="scroll" data-page-node-id="cmudYnriU3o8uVfcQ3BPjq">
+  <table data-page-node-id="QBB8DyLBH8lHoUCKZUox46">
+    <tr data-page-node-id="Mmiq8fdFLkfitfyL2Jiuw7"><th style="width:130px" data-page-node-id="aF9bErLV2bdQDSQFGeSYHh">界面</th><th style="width:80px" data-page-node-id="qEYFaz9xhfIB47fYwBeq2N">层级</th><th data-page-node-id="qcZYCbyDvtp5qTw5mzw77M">关键内容</th></tr>
+    <tr data-page-node-id="OCKQjag33fyRqRy3MwmLmi"><td data-page-node-id="rVYdh6LqMgW8m8RVkQpQyG">启动 / 登录</td><td data-page-node-id="UGM8bwwEPMDCjhHmMCYOP3">首屏</td><td data-page-node-id="Qm0J6oWblIAWhp4BaLSYP0">Logo、隐私协议勾选弹窗（合规必需）、游客直接进入（免登录）</td></tr>
+    <tr data-page-node-id="W8365QvqQIQEbcc0pmkkpZ"><td data-page-node-id="cc34WFxiDSabG9kTIbDrox">主菜单</td><td data-page-node-id="7ripz1C2YnVg5zS06hhtSg">L1</td><td data-page-node-id="tlBf0LlJnsQQGzIw7EQ1AZ">开始游戏 / 图鉴 / 设置 / 称号展示位（深海之王灰显，通关点亮）</td></tr>
+    <tr data-page-node-id="LLzObJtZNtsPvZSXK0FOnp"><td data-page-node-id="v2mWQoDwo1OLvkc0c0w1eX">选鱼界面</td><td data-page-node-id="M8BeM6DVMugkuIXmFogDla">L1</td><td data-page-node-id="HeIPPnZkfT42krhb0XGv2s"><b data-page-node-id="ShOocIkznC2xEWZfGwpeN0">5 列 × 6 行 = 30 个方框</b>，25 格已定义 + 5 格预留（"待发现"剪影）</td></tr>
+    <tr data-page-node-id="YQBNa2OpDs41dkyogJGumi"><td data-page-node-id="GPLHg19EXN2PN00Ghpu4Od">局内 HUD</td><td data-page-node-id="RvxMZ9SHBCFS4Ex1wKde0f">L2</td><td data-page-node-id="uK4bjysWRFV9bWdMqpyTGN">左上血条/等级/经验环；右上深度/计时/污染度；底部技能与冲刺 CD；顶部 Boss 血条（仅 Boss 战）</td></tr>
+    <tr data-page-node-id="7B1dQGgEfjxygIOf0sar4C"><td data-page-node-id="Wp474pay3ktybc5DzE2SnS">暂停</td><td data-page-node-id="7gq5Q1OXuVblkpC2IdJIb5">L2</td><td data-page-node-id="rzGzTZHNZiFHUVSidBd5FF">继续 / 重开 / 退出（二次确认，重开丢失本局进度）</td></tr>
+    <tr data-page-node-id="IV0SyadtG13MEKGweaPUT1"><td data-page-node-id="7t6uYBBvLnUGPtNNp656BO">结算</td><td data-page-node-id="rrBeyjhk6Phvj0MQxb6S0o">L2</td><td data-page-node-id="5GTzRKPfiF41dTeUNS7UV4">等级、击杀数、最深深度、本次解锁进度、复活（激励视频）或再来一局</td></tr>
+    <tr data-page-node-id="h4P1dsj5EkTWBcYg5OGyKj"><td data-page-node-id="kzNtUVDzRokWLV7CxUEbQY">通关</td><td data-page-node-id="DaDrulPKKfMHEGUEksWQR2">L2</td><td data-page-node-id="PtwgZ2bj3JW2ac6donFFQa">净化演出 + 称号授予 + 分享卡片</td></tr>
+    <tr data-page-node-id="yEXzupCDc4wEx176pNHl3D"><td data-page-node-id="bxeIGHxQmNPXEkPF3pFYOO">图鉴</td><td data-page-node-id="PfL8lXDB8PwEmSOrhHA3IB">L1</td><td data-page-node-id="xobpHp5VieCMTWSwjOzEb7">25 种鱼卡片墙，未解锁显示灰图 + 击杀进度</td></tr>
+  </table>
+  </div>
+
+  <h3 data-page-node-id="uNxOMwmQ50YVyCnYaA1SWe">7.2 选鱼界面规格（重点）</h3>
+  <div class="grid g2" data-page-node-id="eczRpBQkGz7dw9jbPAYAaA">
+    <div class="card" data-page-node-id="Egb9MuUDQ2NM8hrmMAC6H1">
+      <h5 data-page-node-id="TV4eg9tazUClUCZkS4JoQv">布局</h5>
+      <p data-page-node-id="HiXYhpIBBbBJb8RLBMkd3j">横屏 1334×750，网格区占中央 1180×560，单格 <b data-page-node-id="5jBBR7ELUPIiOCrtF7v1vW">196×86</b>，间距 8px。每格含：左侧鱼剪影（64×64）+ 右侧名称与三围小图标。选中格加青色描边与上浮 4px 动效。</p>
+    </div>
+    <div class="card" data-page-node-id="Hbfie7ad8Q26kizEHuAptP">
+      <h5 data-page-node-id="aLmlezeALBwYIoLNf2StYb">状态</h5>
+      <p data-page-node-id="njUe720B68nxj4m5pCHpNJ"><b data-page-node-id="zob385JeVkf6fcuhcRL3E0">已解锁</b>：彩色，可直接选中；<b data-page-node-id="KVvqW1sigX53F2KO8JJeSY">未解锁</b>：灰度 + 锁标 + 进度条 <code data-page-node-id="bbQg6UfxHh9a5iB604u8vC">37/100</code>；<b data-page-node-id="guB6JEfQuApHzvg8eiDh3y">超凡</b>：紫色边框 + <code data-page-node-id="JFSKSCcJXJnlzeiUwtjiA2">4,120/10,000</code>；<b data-page-node-id="NCXzymDE8Q6utSnVjpNrlP">预留格</b>：纯剪影 + "?" 。</p>
+    </div>
+    <div class="card" data-page-node-id="JwT7GoAvkIg2Fk5kU4c2Ev">
+      <h5 data-page-node-id="BKrEtDZjrZKA9B9n6633qH">交互</h5>
+      <p data-page-node-id="iNDGLbKW1m5h5eIPsqDLDV">点击选中 → 右侧详情面板展示数值雷达图与技能说明 → 底部"下潜"按钮开局。支持横向滑动翻页（每页 30 格），为后续海域鱼种预留。</p>
+    </div>
+    <div class="card" data-page-node-id="lHhDLW9Bzd3CrdZNa71bSy">
+      <h5 data-page-node-id="lF7h3yhKFihy2g690twkvg">性能</h5>
+      <p data-page-node-id="jU9nKCCLZHN8UZ5sYSEsbQ">30 格共 30 张小图，全部打进同一张 512×512 图集，单 drawcall；灰显用材质参数实现，不额外产出灰度图。</p>
+    </div>
+  </div>
+
+  <h3 data-page-node-id="vmqgy9MHlsTSAGbAOUJWSX">7.3 视觉与音频方向</h3>
+  <ul data-page-node-id="ju5tbvrsr2TuAw7VYK4lEp">
+    <li data-page-node-id="9SCezv6yduLCrHBF5Ig2CU"><b data-page-node-id="CZw5SuDBQCTmFMYBDcRu7s">色彩</b>：污染区以灰绿 / 铁锈橙为底，净化后转为青蓝；玩家高亮用青色描边，Boss 与危险预警统一用<b data-page-node-id="8VWrDbKw77yUPqyHcfofmM">橙红</b>，避免与玩家混淆。</li>
+    <li data-page-node-id="FadzL6EoHh8G0vIrbYGOe2"><b data-page-node-id="3WPGgWEsgWhWH1vmJDNvAc">可读性</b>：小屏上鱼群密集，敌我靠"描边色 + 体型"区分——敌鱼统一冷灰，玩家永远有青色轮廓光。</li>
+    <li data-page-node-id="SwwiBzg8bcD3Ejm9EM0ilp"><b data-page-node-id="0bjGXhjOMF6TSaM5HYPKvK">音频</b>：1 首 BGM（水下环境音 + 低频脉冲）+ Boss 战 BGM 1 首 + 8 个音效（撕咬、受击、升级、水晶破碎、冲刺、吐息蓄力、爆炸、UI 点击），全部 mp3，总量 &lt; 1.5MB。</li>
+    <li data-page-node-id="q2V10Qojx5j6saVcNOBcO6"><b data-page-node-id="Nib7eHL54IE6uO9TvuCHlw">动效克制</b>：不做全屏后处理（Bloom 在小游戏上开销不可控），光晕用 Sprite 叠加实现。</li>
+  </ul>
+</section>
+
+<!-- ================= 8 ================= -->
+<section id="s8" data-page-node-id="StWtmhpe2KgDMkj395bExE">
+  <h2 data-page-node-id="H4L3z2pmadbBzFIh7sMEkr"><span class="no" data-page-node-id="MxZ8r2aEwcqz7gAmu0QopN">捌</span>技术方案（微信小游戏）</h2>
+
+  <h3 id="s8-1" data-page-node-id="h3PAUsbUNQvzTAscLhFi6b">8.1 平台约束（已核实官方规则）</h3>
+  <div class="scroll" data-page-node-id="LoY3PqoTT4Ktcge8gqaUA2">
+  <table data-page-node-id="rLtjVGXlULSk2FVzPFTQNt">
+    <tr data-page-node-id="XQaUcbwDZ978ISN7shtsfF"><th style="width:180px" data-page-node-id="Zch4oxcJPaP6eKhlDsa8sk">项目</th><th data-page-node-id="ZxZkGkg1pjFRjbgj2OLhlS">规则</th><th style="width:200px" data-page-node-id="q2DDt6xPmcxHzhz85Mk9Rs">对本项目的影响</th></tr>
+    <tr data-page-node-id="X00XxuRgSdqzHtz6B98A2p"><td data-page-node-id="MiqZIzTpyYcqh4I7znyR2j">产品形态</td><td data-page-node-id="JsPVHpkBsrcmZLcYbA1RHU">微信<b data-page-node-id="ZYYJVtb89hDGCqeBAlcQpB">小游戏</b>（Minigame），非小程序；入口同为小程序账号，服务类目必须选"游戏"</td><td data-page-node-id="TX0OWIlxlxCr0DWlJAVvjm">使用 <code data-page-node-id="NKhkMSaMI1Mb1CYkVds2k5">game.js</code> / <code data-page-node-id="lkGGXD1YjQlWYiO63eMF7T">game.json</code>，无 DOM，纯 Canvas</td></tr>
+    <tr data-page-node-id="tQjgHPSYjQ7M8hMsmcUBjc"><td data-page-node-id="Dme4R9SG1Y4mTNtc5ty5ri">代码包大小</td><td data-page-node-id="X7H1068tNyO7QwaqsIPRZO">主包 ≤ <b data-page-node-id="strwirj09ZFpXifMEA1Bp1">4MB</b>；主包 + 分包总计 ≤ <b data-page-node-id="GHIN3hN27HGmXIZq5S6Pxh">30MB</b>；单个独立分包 ≤ 4MB</td><td data-page-node-id="HmQDAr3gvY8sFN5VbeD78n">首包只放引擎 + 战斗核心 + 1 张图集；海域资源走分包/远程 CDN</td></tr>
+    <tr data-page-node-id="0zCNmhaVFU66GfQPYGI0HZ"><td data-page-node-id="1azloBAYMl0tB4gnxA2OA8">渲染能力</td><td data-page-node-id="NF5R82iLhYQQNm1D7gMFCC">提供 WebGL 封装，无 DOM / 无 CSS</td><td data-page-node-id="sdsruKPAzRY2PwARaIvAvL">全部 UI 用引擎绘制，禁用 HTML 方案</td></tr>
+    <tr data-page-node-id="GMlzCeqmqVZ3Ggw6ZdGs6F"><td data-page-node-id="ExmLEF9HHtcMPK0svsxx2Q">运行环境</td><td data-page-node-id="15kf67v6QK50hBQxNluSp6">JS 引擎非浏览器环境，部分 Web API 缺失</td><td data-page-node-id="XMd2Q9M8agadE5yg1UkKCG">不使用 <code data-page-node-id="ZPyPwO4NlRigl8mUNkSNDf">document</code>、<code data-page-node-id="AB3pBGdKYVYJ54Mjh9qExw">localStorage</code>；存档用 <code data-page-node-id="jyZZMkGGObP6ASarqq8gHR">wx.setStorage</code></td></tr>
+    <tr data-page-node-id="0KieqlO4IVwzyVGfgdyLp4"><td data-page-node-id="yHabomEflh48pnjzZgEUp5">变现能力</td><td data-page-node-id="porc3noEH7o81TuMseSOm7">个人主体无法开通虚拟支付，仅广告变现；企业主体可内购（需版号）</td><td data-page-node-id="rVbIMVO5PGAu0OyyTBoCKr">本项目按 <b data-page-node-id="sOxbT2qwA6eZZ2c6yY8Rbu">IAA</b> 设计，个人主体即可上线</td></tr>
+    <tr data-page-node-id="v3mX95jDvPpcM0KG5Dezh2"><td data-page-node-id="wYSdM0wHWxpDXZaD2ANXLB">合规</td><td data-page-node-id="9RjGBygx0T8EEt6BzGPzKJ">需软著、工信部备案、隐私协议、游戏自审自查报告；内购需版号</td><td data-page-node-id="YCPM5iQTR6pZFHChMvDm9Z">详见第十章</td></tr>
+  </table>
+  </div>
+
+  <h3 id="s8-2" data-page-node-id="IIJ3UORpwILI4iCUOHauNu">8.2 引擎选型</h3>
+  <div class="scroll" data-page-node-id="43A3ElKpiDlBlXDv1ju88H">
+  <table data-page-node-id="TeB7r5GjnFXiz4I5pPx5Qf">
+    <tr data-page-node-id="upWufgJsPsBAkxv2Ayyl6F"><th style="width:150px" data-page-node-id="frH3rhNTbM6Zv4LsoFbTgT">方案</th><th style="width:90px" data-page-node-id="qOGzLAMzd0pSHUgiNgKEDh">包体基线</th><th data-page-node-id="hKRIQQRNt3hbvjXAN6QXl2">优点</th><th data-page-node-id="GHdy6FPqLAo7ZvX09wkcGD">缺点</th><th style="width:80px" data-page-node-id="OM1E87rb3ZhsUtt1AxdhtX">结论</th></tr>
+    <tr data-page-node-id="EVY6DfdtIxFGrNuTFRQrNa"><td data-page-node-id="R6tEGt5vvjoMD9l14XsWbc"><b data-page-node-id="1CuPLnfeqqbUBxYs8gDzKA">Cocos Creator 3.8 + TS</b></td><td data-page-node-id="gCf9kTuw8msAsmrZtX5bzb">约 1.8–2.4MB</td><td data-page-node-id="SuuQRUYGufXq1JvqF8hxWV">微信生态适配最好、一键发布小游戏、UI/骨骼/粒子/对象池齐全、社区资料多</td><td data-page-node-id="6M4djFdVkgXUYkAmoLHJGf">包体偏大，需精简模块</td><td data-page-node-id="mEtygE2gwQJ2DTPhnfnQFz"><b data-page-node-id="QE2qpdRKlaBRlKvIM1zKZM">采用</b></td></tr>
+    <tr data-page-node-id="G5ZRkc6NCRW6u6pdkqGUC7"><td data-page-node-id="0l7baC86hABfIHUNCNkbWP">原生 Canvas 2D 自研</td><td data-page-node-id="DanJeVIKCWgOXDoTaCLPB0">约 0.2MB</td><td data-page-node-id="5DeGXA8dEXCv39gncjbhJE">包体最小、内存最可控</td><td data-page-node-id="K3zQhVTtJiQmHEnq2abGR3">UI、动画、粒子全要自己写，工期翻倍</td><td data-page-node-id="MDdesNHqEieJHKGuKK82uw">备选</td></tr>
+    <tr data-page-node-id="zEq1HfhDDwvMl1yHHt7D0Z"><td data-page-node-id="meHC9qmEcuHGC2SDB5UdOS">LayaAir / Egret</td><td data-page-node-id="ljczuwC3IKB5sQRdahd7w0">约 1MB</td><td data-page-node-id="7cYgEAulqMiPrIw6Wtxiru">轻量、2D 友好</td><td data-page-node-id="GH2ryoE1znxNrqwoOV64ZO">生态与工具链弱于 Cocos</td><td data-page-node-id="PoHBLpVa6HExVF1AjzAuFz">不采用</td></tr>
+    <tr data-page-node-id="SiqrbxF88KrWjMIHLdyVHW"><td data-page-node-id="7uCXjmQ2y4lqtAfksxznQm">Unity 转换</td><td data-page-node-id="yHappgQtBgtciW9kPsiJ2O">&gt; 8MB</td><td data-page-node-id="L308A4gtqJyow0ilxWA5rf">3D 能力强</td><td data-page-node-id="6cD3DbOvjCsrShnEDe3WWB">本项目为 2D，包体与内存都不划算</td><td data-page-node-id="KKZ3T4nfioY7vb6hsevOsl">不采用</td></tr>
+  </table>
+  </div>
+  <p data-page-node-id="H7gIVA0chDG53KjCZIoczw"><b data-page-node-id="93RaXyzTQ5B6YDLqlVHSMH">精简措施：</b>构建时裁掉 3D 模块、物理引擎（本项目用自研 AABB + 网格碰撞，不需要 Box2D）、视频、WebView；只保留 2D 渲染、Tween、音频、资源管理。目标主包 ≤ 3.5MB。</p>
+
+  <h3 id="s8-3" data-page-node-id="l5BcDynX1t01a5s9zJ0lQo">8.3 架构分层</h3>
+  <div class="scroll" data-page-node-id="AQNI3t1DjsZ2XqzPJZoIGs">
+  <table data-page-node-id="cu8yjb0bW2gDvDSQPh9viy">
+    <tr data-page-node-id="jGzZD3FyU4nFaREzoJIYtD"><th style="width:130px" data-page-node-id="v0pJ4bmUOWizzCWL3oYjS6">层</th><th style="width:190px" data-page-node-id="y19HEQffKJ7ugpgDMc9zjE">模块</th><th data-page-node-id="2RSWru1jjhEcaTfG2JTiHO">职责</th></tr>
+    <tr data-page-node-id="7GiKmiHNyZQ9rko3fjsuoz"><td data-page-node-id="fFjeeinqlo5MLPP1fY3KIn">表现层</td><td data-page-node-id="v3fAIHXz1KpXRxiAj2UMDX">Render / Anim / Fx / UI</td><td data-page-node-id="EWYnJMaKJasB4Ujyz4g7u6">精灵渲染、骨骼动画、粒子、飘字、屏幕震动；不持有任何游戏规则</td></tr>
+    <tr data-page-node-id="gzd9fdbhFGEThzAdInApwh"><td data-page-node-id="uwEWjp3hxtg65LFoeCsiK4">逻辑层</td><td data-page-node-id="0GghgGrVnEUVJhXI6BKw9O">Battle（30Hz 定步长）</td><td data-page-node-id="Az7yqSQru5HL89joNzFjTV">移动、碰撞、伤害结算、AI 状态机、Buff 计时、刷怪；纯数据运算，可脱离渲染跑单元测试</td></tr>
+    <tr data-page-node-id="ZjDDmETppFNF5a3wJj7GS9"><td data-page-node-id="YbOYspAsQbeLr4FDXFCmAT">数据层</td><td data-page-node-id="iEJfa7ghx4LCfGycsm0cVi">Config / Save / Analytics</td><td data-page-node-id="gAUCqKiA1fY8IyHBrU5KFe">JSON 配置表（构建期编译为 TS 常量）、存档、埋点</td></tr>
+    <tr data-page-node-id="juitWfgWFqzn0TJBMLzZ15"><td data-page-node-id="BJBbixTBPNx6B7xoOro6NZ">平台层</td><td data-page-node-id="5ijfaVtnO5z5Ch90WOL73I">WxAdapter</td><td data-page-node-id="2nxql2552FF29QGq4ImPnK">封装 <code data-page-node-id="tzB7ibhOl8uc00Jm9X6KvG">wx.*</code>：存档、震动、分享、激励视频、内存告警、生命周期</td></tr>
+  </table>
+  </div>
+
+  <h4 data-page-node-id="69qERZeyEj4viTVF9HDrxb">核心逻辑伪代码</h4>
+  <pre style="background:#0b2733;color:#d5e8ee;padding:14px 16px;border-radius:8px;overflow:auto;font-size:12.5px;line-height:1.6" data-page-node-id="dtE3yZs6KYFC8fVqFwKVln"><code data-page-node-id="17QwEcbMBjGQUT6O1ACCYs">// 定步长战斗循环：逻辑 30Hz，渲染插值到 60fps
+const STEP = 1 / 30;
+update(dt) {
+  acc += dt;
+  while (acc >= STEP) { battle.tick(STEP); acc -= STEP; }
+  renderer.interpolate(acc / STEP);
+}
+
+// 伤害结算（唯一入口，所有鱼/技能/Boss 共用）
+applyDamage(src, dst, baseDmg, opts = {}) {
+  const atk = src.atk * skillCoef(opts.skill);
+  const def = opts.ignoreDef ? 0 : dst.def;
+  const reduce = def / (def + CFG.combat.defenseK);
+  const dmg = Math.max(1, Math.round(atk * (1 - reduce) * (opts.crit ? 1.5 : 1)));
+  dst.hp -= dmg;
+  Fx.number(dst.pos, dmg);
+  if (dst.hp <= 0) this.kill(dst, src);
+}
+
+// 敌鱼感知：距离 + 四向视线，全阻断则丢失目标
+canSee(enemy, player) {
+  if (dist(enemy, player) > enemy.sightRange) return false;
+  const rays = [player.top, player.bottom, player.front, player.back];
+  return rays.some(p => !Physics.blocked(enemy.pos, p)); // 有一条通即"被发现"
+}</code></pre>
+
+  <h3 id="s8-4" data-page-node-id="EitIyXHfOmS8WcJv0qlEj4">8.4 性能与内存预算</h3>
+  <div class="grid g4" data-page-node-id="MBTAMoxmq6EJraAApv1TdS">
+    <div class="card" data-page-node-id="9aj3FOHnJxbO5HoS0mBddn"><h5 data-page-node-id="68H3WWMM8I6rEQUPGZ3rSC">帧率</h5><div class="kpi" data-page-node-id="DASlGnRWDHn9gCRINBWw90">≥ 50 fps</div><p data-page-node-id="1wAFnJK9OnXhygIK5C47TI">中端安卓（骁龙 6 系）目标，iOS ≥ 55</p></div>
+    <div class="card" data-page-node-id="hjOr3VEEgzOdRWhUqNm4g7"><h5 data-page-node-id="X8U6lUuUJ441p6dhf8gVy5">DrawCall</h5><div class="kpi" data-page-node-id="kBMs6fc5gmz83c85NGui8d">≤ 80</div><p data-page-node-id="1wrCH1aMQWTf8NLaN9gFvD">同屏实体全部走同一图集，UI 独立批次</p></div>
+    <div class="card" data-page-node-id="CNseNqfFMfdsmvrCYml25k"><h5 data-page-node-id="vJ1STzxZRWlis3Ib9fbvFA">运行内存</h5><div class="kpi" data-page-node-id="CUuKZosX7w613wrrtLdFG5">≤ 180 MB</div><p data-page-node-id="xIt7wzLz0D4fdJsXoMXIoD">峰值 ≤ 250MB，收到内存告警立即降级</p></div>
+    <div class="card" data-page-node-id="c9SYYWeq3JRUlCPDhvteYD"><h5 data-page-node-id="lV3AjXrIxnm72ouxZiEw3y">首包</h5><div class="kpi" data-page-node-id="mU55OE83pfRKPODb2oOvYz">≤ 3.5 MB</div><p data-page-node-id="2YlkUvKwFZIQj2lh4rXjRn">4G 首屏加载 ≤ 3 秒</p></div>
+  </div>
+
+  <h4 data-page-node-id="Kd5LFbDv9G5KYtxqvYmVLo">内存优化的 8 条具体做法（针对"鱼多 + 体型变化"）</h4>
+  <ol data-page-node-id="RlYMZaE3ExRTXq115ARGbE">
+    <li data-page-node-id="BOu2Pnm6x1OVgyCwx9LxP2"><b data-page-node-id="GeKGkDliWSx9GQ3WLEWfV6">骨骼动画替代逐帧</b>：25 种鱼 × 2 方向 × 12 帧 = 600 张序列帧，按 256×256 未压缩约需 150MB，必然爆内存。改用 1 套通用鱼骨架 + 各鱼独立贴图（Spine/DragonBones），单鱼内存降至约 1/8。</li>
+    <li data-page-node-id="t1ZANwgiSsav82thidxBLR"><b data-page-node-id="dKZZ8mF46MB5crGE23UZ02">单一图集策略</b>：角色与敌鱼打进 2048×2048 图集（ASTC 4×4，约占 5.3MB 显存），场景装饰另一张 1024²。禁止"一鱼一图"。</li>
+    <li data-page-node-id="JghAIA8ZbPC9eZlb3G3iK2"><b data-page-node-id="tnWPzjfRQewcMM0Toas9rC">体型靠缩放，不靠新素材</b>：五档形态仅调整 <code data-page-node-id="hFb4qQVx0a8OgDYddmQ62S">scale</code>、<code data-page-node-id="pIn0nQFZSOIb13BM2VRg4f">skew</code>、描边色与光效开关，零新增纹理。</li>
+    <li data-page-node-id="vxup21piPsKINBtxi6Y9LL"><b data-page-node-id="PHHPH22BwF7UY26kp1mwAS">环境鱼统一缩小 + 限量</b>：形态阶段推进时把环境鱼缩放从 1.0 压到 0.65，同屏上限从 32 降到 14，直接削减约 55% 的动画与物理开销（这正是原始需求中"缩小其他鱼减少内存"的工程落点）。</li>
+    <li data-page-node-id="56c9TWmpT4XCuZ66D3GTYt"><b data-page-node-id="ViaY8UNZQw6IOBDNQLVyig">全程对象池</b>：鱼、泡泡、水晶碎片、飘字、粒子在场景加载时预实例化，运行时只 <code data-page-node-id="8rzwFklzRSmB8uG1a7bMNu">get/put</code>，禁止运行时 <code data-page-node-id="muEfMB97KCp8YIq8UQlKQs">instantiate</code>（GC 峰值是卡顿主因）。</li>
+    <li data-page-node-id="Xk8mHV7cjKK4ptSbsQEExo"><b data-page-node-id="2JAvudj3GIEk3wBcPv9E5X">分帧生成</b>：刷怪按每帧最多 2 只分摊，避免"一波刷 10 只"造成掉帧。</li>
+    <li data-page-node-id="vf1GhnYGjNkyggBzNC848a"><b data-page-node-id="HH5b6cBuSBhJtHGXiiKCKy">视锥剔除 + 远景区降频</b>：屏幕外实体只跑移动不跑动画；距离 &gt; 1.5 屏的实体 AI 降频至 5Hz。</li>
+    <li data-page-node-id="6DE21LMLcv1UzfK86JgHTg"><b data-page-node-id="4RqEOihYWkDKX3p8dGVcw1">内存告警联动</b>：<code data-page-node-id="1KFd8ZvkjCEM7EL9LbXGZG">wx.onMemoryWarning</code> 触发时立刻释放远景装饰、清空粒子池、降一档环境鱼上限；这是 iOS 上避免闪退的关键兜底。</li>
+  </ol>
+
+  <h3 id="s8-5" data-page-node-id="1deeCzHVEzt16yrDloycGH">8.5 配置与存档</h3>
+  <div class="grid g2" data-page-node-id="D52DwjimewPY74UWeTq34f">
+    <div class="card" data-page-node-id="8loXDlVOZF3RfhdjuIxkjJ">
+      <h5 data-page-node-id="ATp71Qn2cn93qppVQCYQjj">配置表</h5>
+      <p data-page-node-id="k9Yql1zEquyDiT2CjzDeq5"><code data-page-node-id="VYwEFQcDDB69Xoh1jdwHWQ">config/fish-config.json</code> 单一数据源，构建期由脚本编译为 TS 常量模块（避免运行时解析大 JSON）。策划改表 → 重新构建，不碰代码。字段说明见附录。</p>
+    </div>
+    <div class="card" data-page-node-id="jmktiXH545Sld9ndfdoe1A">
+      <h5 data-page-node-id="qzXAvRzYrLKCw6HEEGwoqb">存档</h5>
+      <p data-page-node-id="16TCUso3mUkPUQ7Lvx5zoW">本地 <code data-page-node-id="RiHsQMBxJAyStAMdkg21u9">wx.setStorageSync("save_v1", …)</code> 存解锁进度、图鉴、称号、最佳记录；如需跨设备同步再接云开发（可选，二期）。存档带 <code data-page-node-id="08q0IKsQylNqlFzDMmRe5f">version</code> 字段，便于迁移。</p>
+    </div>
+  </div>
+
+  <h4 data-page-node-id="XdFcVhoskmq9UrOAax9sCx">关键埋点</h4>
+  <div class="scroll" data-page-node-id="bHPBbMUYzedJX2hAcagiQd">
+  <table data-page-node-id="pw2blZmNquR0dTTshZ53cA">
+    <tr data-page-node-id="xcoxmQ47IDrdPf2aRiH802"><th style="width:190px" data-page-node-id="OC7fw0x9ONBFjE2IqrTKJS">事件</th><th data-page-node-id="MperDaruEud7AZPpkeJFoZ">参数</th><th style="width:190px" data-page-node-id="uicMcDNCvjqg2B1mZXuQLR">用途</th></tr>
+    <tr data-page-node-id="FTHKXB5CR9PJn4hsbzAOnv"><td data-page-node-id="AgE9s3ZphRpzeoZcf9sxzI">run_start</td><td data-page-node-id="WBnjjLAYeuahCCkiRlJF28">fishId, unlockedCount</td><td data-page-node-id="oR9KOCMEFJmGZnK2s6jQRx">开局选鱼偏好</td></tr>
+    <tr data-page-node-id="X9hGmwIPvrx3lnevTAyABp"><td data-page-node-id="v814geqYEdsVeVhADNdZtC">level_up</td><td data-page-node-id="WtsjEhELC4Zp6JWJQqDTiP">level, elapsed, depth</td><td data-page-node-id="Kwqsz93IXGMNUxHcScG9lE">升级节奏曲线，校验经验公式</td></tr>
+    <tr data-page-node-id="4pZrliKa4AkEgv5h49Mlqo"><td data-page-node-id="KnYO1oGbok7IXuKMZYsgQa">run_end</td><td data-page-node-id="ixi6yzXTwAegBAquAOHXQe">level, kills, depth, duration, win</td><td data-page-node-id="bHDc1tUTOb40qmdZ3xfKQW">难度与流失点定位</td></tr>
+    <tr data-page-node-id="JfnCzIsoQO7qWVF49Rji0s"><td data-page-node-id="DpQuIi6Mlp8yrtEWCieLSE">boss_phase</td><td data-page-node-id="F7GUcFawDVMkzfhcoAjZcH">phase, elapsed, playerHp</td><td data-page-node-id="InFaiiDBLbp4rSLusifPp6">Boss 三阶段通过率</td></tr>
+    <tr data-page-node-id="QlVgumD1u1Jw40MArDc6ma"><td data-page-node-id="45fwtedWF8ETJ1Wbbw7sBL">death_cause</td><td data-page-node-id="pslRgtnMiQxuh4BB9WuYOP">killerId, skillId</td><td data-page-node-id="UKz0W7m0DXPCfBYSRQGuew">找出"过强敌人"</td></tr>
+    <tr data-page-node-id="LBK0apbrfAslXP4C85I0ta"><td data-page-node-id="k55GJzx7duOWYNbCxwFEax">ad_watch</td><td data-page-node-id="CUlhgK0zDwIJSbSYglkz8C">type, level</td><td data-page-node-id="DD6apHPHfG0ZbjCWtHzW4m">激励视频转化率</td></tr>
+  </table>
+  </div>
+</section>
+
+<!-- ================= 9 ================= -->
+<section id="s9" data-page-node-id="cVcotOboYxTH4OBMzD3IsB">
+  <h2 data-page-node-id="0VPadKADUpn07qiklznXpn"><span class="no" data-page-node-id="BJ6A49EPD9GKjsUfwjIWhe">玖</span>开发步骤与排期</h2>
+  <p data-page-node-id="iT1lFegW5f4Iv46BPt1Eh8">按 <b data-page-node-id="QaQXchJUKv3tc11uI3BSFz">1 名全栈（程序 + 简单美术）+ 1 名兼职美术</b> 估算，总工期 <b data-page-node-id="Fe8Ctb7o6YPkIUJX9qvAWL">12 周</b>。若 2 名程序并行，可压到 8–9 周；单人独立开发建议放宽到 16 周。</p>
+
+  <div class="scroll" data-page-node-id="Y90kip6iXmuHhYuqgflD8C">
+  <table data-page-node-id="viNR9N0cI7lsYjKiG3EbqD">
+    <tr data-page-node-id="TXTuh7VgvxwrEuSK4lqVI4"><th style="width:70px" data-page-node-id="M1xMqutPGqHyn4Ksei7qKs">阶段</th><th style="width:78px" data-page-node-id="QRRCHTRMvopCz5oZ4KhzlF">周次</th><th style="width:190px" data-page-node-id="b84CnVBP2RBpnIrWvFikkC">目标</th><th data-page-node-id="BGb5y5d0wu1vXi0cLxN3Yr">主要任务</th><th style="width:170px" data-page-node-id="DhMb6TQn2FUuLqTOWbf3VY">验收标准</th></tr>
+    <tr data-page-node-id="7KNsXowizAxWHAkAaCgr2f">
+      <td data-page-node-id="XIYlLzVHwFk0BxqXHAUZhc"><b data-page-node-id="VCGI0TVvgQetN75xuMD0lt">P0</b><br data-page-node-id="Ty1UKE5OV8nTQ8PIVApUsf">立项合规</td><td data-page-node-id="yxciHEeXfC0hRAQHuxAF79">W1（并行）</td><td data-page-node-id="9xZDazWRDZJvpFKmhIIRbY">把行政环节跑在前面</td>
+      <td data-page-node-id="FZUZwxuA0udByqYJNSqXrD">注册小程序账号并选"游戏"类目 → 拿 AppID；提交软著申请（可先提交源代码 + 说明书）；配置隐私协议；启动工信部备案；申请 UX 稿与美术风格板</td>
+      <td data-page-node-id="yzDcBUOS6ZNmtjvEAouV7w">AppID 到手、软著受理号到手、备案提交成功</td>
+    </tr>
+    <tr data-page-node-id="HMuqdcl7spFpEJ2LmZnehW">
+      <td data-page-node-id="ZUF9baTTkkfvpvbDwLjSGl"><b data-page-node-id="RlgbjNvBpqfmAH961LxkHa">P1</b><br data-page-node-id="glHgGzLxd84IouAmCyYyUe">工程与手感</td><td data-page-node-id="KB7sO6ijNRzvIfVzzpNTpv">W1–W2</td><td data-page-node-id="worodnoveui8Z3VAY0Q6Hb">跑通"能在手机上游泳打架"</td>
+      <td data-page-node-id="Ql0EgOnXgaDT2xKLSq5RxG">Cocos 工程搭建 + 小游戏发布链路打通；横屏适配与安全区；摇杆 + 游动 + 冲刺；1 条鱼（新月鱼）+ 1 块岩石 + 1 条敌鱼；定步长战斗循环；帧率基线测量</td>
+      <td data-page-node-id="t8HfarabojyG55CJuoAi4x">真机 60fps 稳定；游动手感通过内部 3 人盲测"不打滑、不粘手"</td>
+    </tr>
+    <tr data-page-node-id="yyAv4YWZudWW2HCpFiuI46">
+      <td data-page-node-id="Vlhry9mysVqH73FEej2TXd"><b data-page-node-id="l1a3GnLkOuX7aLd240t4kh">P2</b><br data-page-node-id="smHVqDphewRueKmIbhUoHO">战斗核心</td><td data-page-node-id="qSv7ShPnHa48EIb3pkugUO">W3–W5</td><td data-page-node-id="RHeXdrFubtlCRqRwzE0TyE">所有战斗系统可用</td>
+      <td data-page-node-id="iIOIhHDvIeeikC8fUO6KVi">属性/等级/经验系统；统一伤害公式；Buff（中毒/麻痹/破甲）；敌鱼 AI 状态机 + 遮挡潜行；技能系统；对象池；飘字与受击反馈；5 种鱼接入验证</td>
+      <td data-page-node-id="fEuIV0AytzJWt5UGxnXSE8">5 种鱼技能差异可感知；遮挡后敌鱼确实丢失目标；连续 10 分钟无 GC 卡顿</td>
+    </tr>
+    <tr data-page-node-id="FoD7YRrJW4DOXXi3qF9ufn">
+      <td data-page-node-id="sgTwaS1FSISpOzRzHebAbG"><b data-page-node-id="S7GMmDbJJml8CGEXShBZI9">P3</b><br data-page-node-id="CrvFGvRk8QAum5HSPP24J2">内容与系统</td><td data-page-node-id="JHtWhooMLVdgmtuMG9dbry">W6–W8</td><td data-page-node-id="KkuDnWUT5PlJQf6BlA5V3l">一局完整可玩</td>
+      <td data-page-node-id="ZHfSA1QRMXAsATyHVw35Cz">25 种鱼数值配置表落地；解锁进度与图鉴；选鱼界面（30 格网格）；水晶洞（连通图生成 + 水晶 + 泡泡）；浮冰；3 处遗迹与继承逻辑；深度/时间驱动刷怪；HUD/暂停/结算；存档</td>
+      <td data-page-node-id="UiVpSMbBU2hC6e8DRa2nmA">从 1 级能自然玩到 250 级以上；三处遗迹均可触发；洞穴连通率 100%</td>
+    </tr>
+    <tr data-page-node-id="AOAIWvhHNXrVZ5KgTSAXJ8">
+      <td data-page-node-id="oCNGafebKrqOcbsGfxILqe"><b data-page-node-id="5YGzQe1clAMvzf4ccUYCv6">P4</b><br data-page-node-id="MK4znrFp7MQXgC0VKskupl">Boss 与通关</td><td data-page-node-id="zLRMNMFj2MTpcBMqTy7nFL">W9–W10</td><td data-page-node-id="856GLyrOzuif0FNMojoHEm">终局体验成立</td>
+      <td data-page-node-id="FILPIwqkL1VfWJxouYFRHj">核能巨兽三阶段 AI；粒子吐息（预警/判定/表现）；背部核心弱点；召唤物；战场锁定；净化演出；称号与分享卡片</td>
+      <td data-page-node-id="kL6wLdzwoDHqvIGLUnip5D">完整一局 15–20 分钟可通关；Boss 战 35–90 秒；吐息能被稳定躲避</td>
+    </tr>
+    <tr data-page-node-id="l23x4vva7bZYVdtC9UyO18">
+      <td data-page-node-id="Dgt9DfQJydIVJb6T8SlWls"><b data-page-node-id="DgNYAwn7EB2X7FCCiOHJeJ">P5</b><br data-page-node-id="gV6KKqEoRjHQ35JdAJF0Fb">优化适配</td><td data-page-node-id="e7jcHaCPIIsgss7nWkAn7g">W10–W11</td><td data-page-node-id="44x8yMtweYWLOofGQEVBXB">能上低端机</td>
+      <td data-page-node-id="zdi8nYtSgR54J7F0apHmPH">包体压缩（主包 ≤3.5MB）；图集与压缩纹理；内存告警兜底；机型矩阵测试（iOS / 安卓低中高各 3 台）；冷启动与热启动；断网与后台切换</td>
+      <td data-page-node-id="EriAwhyehkApGtQbCLM4KK">骁龙 660 级设备 ≥45fps；内存峰值 ≤250MB；无闪退</td>
+    </tr>
+    <tr data-page-node-id="X7HUKZe6ONy8PeagYvCOJI">
+      <td data-page-node-id="tDwQSjSNswcDQeg9ZvXfjV"><b data-page-node-id="WqvmLYxFdpAfkrlczFiLcj">P6</b><br data-page-node-id="nM0r1RZhz4A4bcFIrqBr3R">测试调优</td><td data-page-node-id="38HQ3ho6cMj1I9vvCFFVBQ">W11</td><td data-page-node-id="XixADXaKFSpQV2gb4R5oPU">数值与留存过关</td>
+      <td data-page-node-id="lOfXZpteFQRxGgLp4BcPBp">20 局真人实测并记录升级曲线；调整经验/刷怪/Boss 血量；新手引导（3 步内教会移动、冲刺、水晶）；埋点接入；Bug 收敛</td>
+      <td data-page-node-id="o4exPGEiRCt87oLr6apOyQ">首次通关率 15%–30%（可调）；平均单局 14 分钟以上</td>
+    </tr>
+    <tr data-page-node-id="6mZSo6BP7IqYW7pRkJCxgb">
+      <td data-page-node-id="6qxCTzO2sM2L8YK2Z0D0IU"><b data-page-node-id="XuK1N63ZtWncScx0D8lY38">P7</b><br data-page-node-id="QhlCPVFsEm89A5pVDBMn5G">提审上线</td><td data-page-node-id="mcugEGZOOLWABl0G1HQFlO">W12</td><td data-page-node-id="Gtuf9FANdI204ZBW5rVhdD">正式发布</td>
+      <td data-page-node-id="4RBF6Evn9nOG6KkzFKalER">接入激励视频（复活/双倍）；填自审自查报告；提交审核（首次建议先提体验版走查）；准备运营素材与分享文案；灰度发布</td>
+      <td data-page-node-id="0mLXKCBX56O8sc33R7vASZ">审核通过并全量发布；广告 eCPM 与填充正常</td>
+    </tr>
+  </table>
+  </div>
+
+  <h3 data-page-node-id="ykccmokVneK44ifkFewS2Z">9.1 里程碑检查点</h3>
+  <div class="grid g3" data-page-node-id="wpltSIRNZiOglnOPd1ZG6I">
+    <div class="card" data-page-node-id="7LQcuBfY6fC6AUDxdCFiz4"><h5 data-page-node-id="SnbTcy6GiFGvgJMmBZOcoa">M1 · W2 末</h5><p data-page-node-id="gC1CNEzoCUo11dQ1v2Lm0l"><b data-page-node-id="jT3ZxsaE7JbVb0e0x90IhO">可玩性验证</b>：能游泳、能咬、能死。此节点必须做一次"外行盲测"，如果 30 秒内玩家不知道该干什么，立刻改操控与引导，不要等到美术做完。</p></div>
+    <div class="card" data-page-node-id="e9CfE5xpulx6JjWjTDRXjn"><h5 data-page-node-id="CdSNEjlBvoeehTHppHEIIt">M2 · W8 末</h5><p data-page-node-id="CV1JGjnFLGj9IPJ7xmQj5X"><b data-page-node-id="s4p4sGghQtwea8J6ITcDfH">内容冻结</b>：25 种鱼数值、地图规则、UI 结构全部定版；此后只调数值不改结构，防止返工。</p></div>
+    <div class="card" data-page-node-id="u1260B9U42xkByZOra1AZc"><h5 data-page-node-id="2YBP7cPYLkOYz5DCb9iOLn">M3 · W12 末</h5><p data-page-node-id="RwK0lBklXFfEwiTdiUOXUk"><b data-page-node-id="p3zIF2hJ4xQlTcgN5peCG6">上线</b>：审核通过、埋点可查、广告可跑、崩溃率为 0。</p></div>
+  </div>
+
+  <h3 data-page-node-id="xN720jY1iOEkL9dQPG9HHb">9.2 第一个可玩版本的最小任务清单（W1–W2 可直接照着做）</h3>
+  <ol data-page-node-id="dSY9CYUhMijw5TINO9WamD">
+    <li data-page-node-id="FnMubphtO4fLllvPI2yE9v">创建 Cocos Creator 3.8 项目（2D 模板，TypeScript）。</li>
+    <li data-page-node-id="W94KMd7cRxWcDtovoMkssP">新建场景 <code data-page-node-id="TOdDCAbGstBDls2QkHGSZf">Battle.scene</code>，Canvas 设计分辨率 1334×750，勾选 Fit Height。</li>
+    <li data-page-node-id="vajansEfh7vftDuRorN0Qy">建目录：<code data-page-node-id="GUz4FFwBtHaYNb7b7jzas2">scripts/core</code>（战斗）、<code data-page-node-id="IQEc0jYOjqiu2YIvHyxAgH">scripts/entity</code>（鱼）、<code data-page-node-id="QWFNxeYZoHRL0pgAZcu2DM">scripts/ui</code>、<code data-page-node-id="CwnNtAtJWgjTKa2v2qSn5O">scripts/platform</code>、<code data-page-node-id="lbdp71uZ6qCoWuEe1UYxuG">config</code>。</li>
+    <li data-page-node-id="Yaj8tZZvS1ACNaf20PPVrN">实现 <code data-page-node-id="8bTqqAVaIkFIhjf1vDjFTf">GameLoop.ts</code>：定步长 30Hz 累加器 + 渲染插值。</li>
+    <li data-page-node-id="WMrtDzr7hLZDBCiHpSYpZV">实现 <code data-page-node-id="NoxDqYahfgrhjpgQa9rOBA">PlayerController.ts</code>：摇杆输入 → 速度 → 朝向翻转 → 边界钳制。</li>
+    <li data-page-node-id="WxuJDrE6gKz8BUho0EbrIi">实现 <code data-page-node-id="UoELoxGy7khQXHH2Z2BFWh">Health.ts</code> / <code data-page-node-id="kJIBs46v8qqKwmfwLIENTp">DamageSystem.ts</code>：统一扣血、飘字、死亡回调。</li>
+    <li data-page-node-id="7hFuGi3i2O5PZOLKiXD7cT">实现 <code data-page-node-id="nnoq7EOPt9AbjtzgAUlYQD">EnemyAI.ts</code>：巡逻 → 追击 → 攻击 三态，含视线射线判定。</li>
+    <li data-page-node-id="jF7RBrHeq4trUbwWHrjvyl">实现 <code data-page-node-id="NJL4KLSZ7uVuRvPHk7hezE">ObjectPool.ts</code>：预热 30 条敌鱼，复用。</li>
+    <li data-page-node-id="Td3dv0pGeBZfDFNy6gt6Gw">接入 <code data-page-node-id="1DKoRXOlKKuXcu1BUWVEqQ">WxAdapter.ts</code>：<code data-page-node-id="EJAzWaQtAqqbMFssSTSEXl">wx.setStorageSync</code> 存一个 <code data-page-node-id="WN7owmwAS05OWQb7SGanDg">{ level: 1 }</code> 验证链路。</li>
+    <li data-page-node-id="W3MZzR34wjHhy6oqBEIdWt">构建发布为微信小游戏，真机扫码验证帧率与摇杆手感，记录基线数据。</li>
+  </ol>
+</section>
+
+<!-- ================= 10 ================= -->
+<section id="s10" data-page-node-id="kRYoTC3E5Ws6pBTz0oJmcd">
+  <h2 data-page-node-id="AoYlaLnJ9BzqHPXcnLo4Xc"><span class="no" data-page-node-id="wIIFKBoTIuuTJvhvM1Dtii">拾</span>上线与资质申请</h2>
+
+  <h3 data-page-node-id="mPkBx64kiz7OPW5zNsYRHH">10.1 资质清单（按 2026 年现行规则）</h3>
+  <div class="scroll" data-page-node-id="mmZKoffuOphQKWzkuAZEwk">
+  <table data-page-node-id="s55pSSB8DcKoaQP841rGZt">
+    <tr data-page-node-id="9Ce3XvFmQ2itJFJzdyfsuE"><th style="width:150px" data-page-node-id="iHIBGmMAPnF8ZwMDViNGSP">材料</th><th style="width:100px" data-page-node-id="zbE9O2ugvhLtACzOek3Rvr">是否必需</th><th style="width:130px" data-page-node-id="hlo49P9wZKffAwmgYLNXuu">受理方</th><th style="width:110px" data-page-node-id="L5cM1BSSkGzN9wzu8BHlQU">参考周期</th><th data-page-node-id="blwPghNarbwpjjlMdpZodp">说明</th></tr>
+    <tr data-page-node-id="76MWCxOzGzNP1gvblNxbY4"><td data-page-node-id="4jguzhi2QRaIaXe97jnRa6">小程序账号（游戏类目）</td><td data-page-node-id="5QK3ALqbMZ5aiR3AbgdHsA">必需</td><td data-page-node-id="pXFWiGUrWthq2MNNy150Fk">微信公众平台</td><td data-page-node-id="TE2WcqhET3iEizUwSYzsFW">1–3 天</td><td data-page-node-id="BGU0k2Ao2GJCwq9ehV1VHF">服务类目必须选"游戏"；一个邮箱只能注册一个</td></tr>
+    <tr data-page-node-id="rtLpTzUjnDFQWME1Vyagtd"><td data-page-node-id="MNSHuRd8hH5d3S6bimabJo">计算机软件著作权（软著）</td><td data-page-node-id="RdPAvUUzX8HPtLIAK3aVjA"><b data-page-node-id="m1wGHrRVwXobTZcHoGlhYV">必需</b></td><td data-page-node-id="MY0ogqgpQehBGHEFLmoc2N">中国版权保护中心</td><td data-page-node-id="upwpdLksmYNB7dm4tjyhO5">约 1–3 个月</td><td data-page-node-id="5ZFXH6GIxyWyZkYnPDsNWh">提交源代码前后各 30 页 + 说明书 + 申请表；著作权人须与账号主体一致，否则需授权书</td></tr>
+    <tr data-page-node-id="5eX43RyBbnSc2uuUUdcEPz"><td data-page-node-id="tJnlvMvpqUgoHAUEjZNtCX">小程序 / 小游戏备案</td><td data-page-node-id="Gvh9utZ2SunfwB0nLvG1Id"><b data-page-node-id="UnMEjgSUEGdxz9GfMKriX6">必需</b></td><td data-page-node-id="kCPCyFjJDrQigFesgj0ary">工信部（经微信平台提交）</td><td data-page-node-id="U7gcFZeCnqrdXll9bh1Kde">数日–数周</td><td data-page-node-id="kyhZi2soYqde31IaMnV26E">未备案会被下架，属合规底线</td></tr>
+    <tr data-page-node-id="59BWQ5dTY4Kw9iVYkpB7Nk"><td data-page-node-id="n7z3skumP7xAfTI5JvKneq">隐私协议 + 首屏合规弹窗</td><td data-page-node-id="DyO12DQ9FGGxVX7Kko7OAy"><b data-page-node-id="4xnvEoxUzIBYtky1r87wQf">必需</b></td><td data-page-node-id="dDUc9SwFSCZcJnzHyDe9HB">—</td><td data-page-node-id="b6rYPCPW7LdTjHw2w0qrqm">0.5 天</td><td data-page-node-id="Z3g00pfL0agbjRNLYIPcz3">后台需配置有效链接，首屏必须有可勾选的同意弹窗</td></tr>
+    <tr data-page-node-id="nmU34UEThpaC01RN6hUXFC"><td data-page-node-id="tdqfgyq1PADm6KRQURbw0H">游戏自审自查报告</td><td data-page-node-id="9EYLivvB5K6vCk9JFFOSYI">必需</td><td data-page-node-id="S99cUAZVVsx8wFsogJChz1">按官方模板</td><td data-page-node-id="APASNGl4TDeOKwFQo0a8e2">0.5 天</td><td data-page-node-id="oIJFAW4n3ennpvqjYM8ORJ">说明内容合规、无违规玩法与素材</td></tr>
+    <tr data-page-node-id="aYvrCqwbowIY3HiIU5qnm4"><td data-page-node-id="r4aDwlEARKA9cFVVw0wsIk">游戏版号（ISBN）</td><td data-page-node-id="qPgVsPvV7rFelYlGocdVTG">仅内购需要</td><td data-page-node-id="fAXQox1g4Gpbg8rkTj0mhI">国家新闻出版署</td><td data-page-node-id="ek0wQ3Rxdcp01zRzUm6hed">6–12 个月</td><td data-page-node-id="Gb0PCTQaFXNHmPwwFnoRep">纯广告变现（IAA）不需要；申报主体通常须为企业，并经具备资质的出版单位提交</td></tr>
+    <tr data-page-node-id="z5zOs5JI6otxKk81qO1ytK"><td data-page-node-id="CalrNVztJ5M0Bpk5Ir8zse">实名与防沉迷</td><td data-page-node-id="fTJmjL4rBIbE8ODSIJcyky">必需</td><td data-page-node-id="Om5I9NdM1Dk99W7cWVn3Gd">微信平台能力</td><td data-page-node-id="8GsYKfgLAmlUu7a6cqUfvY">1 天接入</td><td data-page-node-id="rGE2cV8WIzNeO2SoPYhpEh">小游戏需接入平台实名与未成年人保护能力</td></tr>
+    <tr data-page-node-id="BWIDUjPSJa3SpblCiNSkuu"><td data-page-node-id="QNSLL2A2kprqYlfse2BPrR">开放数据域（排行榜）</td><td data-page-node-id="1VUfpiP6BlcxImWiSVCsZe">可选</td><td data-page-node-id="1EitVYHyAToIQpsBRMu3cY">—</td><td data-page-node-id="pSwvwaskYc521LYNHMlBO1">3–5 天</td><td data-page-node-id="H93ojtugcdX7AI7zYvoEyI">若做"最快通关"榜需要，一期可先不做</td></tr>
+  </table>
+  </div>
+
+  <div class="callout warn" data-page-node-id="qMmnm2yiF0uFNGtA7lcKts">
+    <b data-page-node-id="2PLiyQYVNMEPkoFygKroAe">关键路径提醒：</b>软著是最长前置项（1–3 个月），必须在 W1 就提交，与开发并行。不要等游戏做完才想起办软著——这会让上线时间整体后移 1–3 个月。另外，<b data-page-node-id="PyZ2wEiIEwpi1TG15ZgbnX">软著名称应与小游戏名称一致或高度接近</b>，名称不一致是常见驳回原因。
+  </div>
+
+  <h3 data-page-node-id="sfzHhGMcXdBhde8MDV0BVS">10.2 主体选择建议</h3>
+  <div class="scroll" data-page-node-id="bWcqieBTV2fCx62HW9SCC4">
+  <table data-page-node-id="vSKkrWzWx2AkfIZNVTF13t">
+    <tr data-page-node-id="L01FgWIoQzSVCLBGMTlyw9"><th style="width:120px" data-page-node-id="G7ose72tmnZ7btmwRX9EFB">主体</th><th style="width:130px" data-page-node-id="PESD2gSfi3uNBzUzR0aVIP">变现能力</th><th data-page-node-id="SEaovYv5cm3RcAWFhBEcJQ">适合场景</th></tr>
+    <tr data-page-node-id="aNy1Cw8LaneHX9mfzFmXWO"><td data-page-node-id="Z9eCPxMktv2q9F7DZYuS5u">个人</td><td data-page-node-id="SJciZKFWIz6L74s2JNw0ei">仅广告（IAA），无法开通虚拟支付</td><td data-page-node-id="30GIeg5wSDmnrOiqgzNHbH"><b data-page-node-id="Nlz7RmvL32Gmipqen7RC7p">本项目推荐</b>：纯广告变现，验证玩法；个人最多可绑定 5 个小游戏</td></tr>
+    <tr data-page-node-id="J52ElAeZJpGtH9cKL0zDRj"><td data-page-node-id="SfgugDOQQSpzaZLFFmBDXE">个体工商户 / 企业</td><td data-page-node-id="vwQmBRaJ8j6rJAGn2J6Cn8">可开通虚拟支付、内购</td><td data-page-node-id="EgNuXOSRqWiUSS6dtklFAl">后续要做内购（皮肤、月卡）时升级主体；此时必须补版号</td></tr>
+  </table>
+  </div>
+
+  <h3 data-page-node-id="OaJ3XaTBsNuVP99pyITIyn">10.3 提审被拒的高频原因与预防</h3>
+  <ul data-page-node-id="upwuBKfTLchrdbJIlv6B2s">
+    <li data-page-node-id="k3yObEO41BC6WRttxUlWk0"><b data-page-node-id="pVXhfPqn86mvnFYIlHeCYo">类目不符</b>：填"游戏"就必须是游戏，别混入工具或内容服务。</li>
+    <li data-page-node-id="syD4L1YXLEtVKuYXtXdcky"><b data-page-node-id="0CrUl62CugIlUWe0QZcSDh">"素材堆砌"</b>：必须有完整玩法 + 设计过的 UI 与音效，纯 demo 会被判不合格。本项目在 P6 前要补齐 UI 动效与音效，不要留占位图提审。</li>
+    <li data-page-node-id="jBQPtWghPwHenGA1KgyTxG"><b data-page-node-id="Nl9alKkgsL1C41GXS4W545">软著主体不一致</b>：著作权人与账号主体不同，需提供唯一且排他的授权书（"双方均可运营"的授权书无效）。</li>
+    <li data-page-node-id="CGbSzORiTHziPID8xkh2yZ"><b data-page-node-id="CxwXJpwIB54dxXmFyyIIpv">血腥与恐怖元素</b>：受击只用白闪与气泡，不做红色血迹、"死亡动画"，Boss 造型避免器官暴露。</li>
+    <li data-page-node-id="ApLFLSCM8fsnlyodQOs5dl"><b data-page-node-id="C9j1j2wm5fIpIVM4HRM0TB">隐私弹窗缺失</b>：首屏没有同意弹窗直接驳回。</li>
+  </ul>
+
+  <h3 data-page-node-id="4iK6qEL2kxIq5hqTUuOvRP">10.4 变现设计（IAA）</h3>
+  <div class="scroll" data-page-node-id="x0ouUzdDKMIdi4hhNfAWw7">
+  <table data-page-node-id="XSy7XpvQYbofnGyDU3pB6K">
+    <tr data-page-node-id="DXwkrlgWFBjb9NJlmo9KnY"><th style="width:150px" data-page-node-id="V6oIqrWBntrHE3kbo2awFz">广告位</th><th style="width:110px" data-page-node-id="COINVJjBQ3q2Ln5RmdatLN">类型</th><th data-page-node-id="IKKRKOjpGK4RnrrxrAKELC">触发点</th><th style="width:130px" data-page-node-id="MNo3gtiwlRlToZKpgQiynk">频次控制</th></tr>
+    <tr data-page-node-id="iABKGOHM095mrdGEL8aYLi"><td data-page-node-id="AnrZPC6IknKAzsanI7U8yO">复活</td><td data-page-node-id="K5l62OwgHz562NISvkEsJv">激励视频</td><td data-page-node-id="57GDLMyQDoDhLNBGGV6HfD">死亡结算页，复活后保留等级与进度（本局限 1 次）</td><td data-page-node-id="7GErttjdTSrkNm0bDHwN4R">每局 1 次</td></tr>
+    <tr data-page-node-id="EuNGDqnGUaQ7WvKWctcAaH"><td data-page-node-id="e758n4qdzj1m4TNBFWLhnL">双倍经验</td><td data-page-node-id="PaJxj7uzhxh4GLhpFQsBlx">激励视频</td><td data-page-node-id="vTbFoYI0GNQEKATtiwfKkF">结算页，下一次开局经验 ×2</td><td data-page-node-id="EYJnuIO5hmxe2h2tAbpvE2">每局 1 次</td></tr>
+    <tr data-page-node-id="32XDT3XLVDDRsAEJw9Krbf"><td data-page-node-id="hCvHHyyOFhcTFoZocVbkNg">免费换鱼</td><td data-page-node-id="ObTwcKNGYsLenExrh0ibCJ">激励视频</td><td data-page-node-id="l7cXKd5CFq7sb3a8xGk7oi">选鱼界面，临时解锁 1 条未解锁鱼试用一局</td><td data-page-node-id="2p4A4Fv2zTcCslnoreUfXB">每日 3 次</td></tr>
+    <tr data-page-node-id="CYxjJFXarFXGG383V7YJUU"><td data-page-node-id="ynMaxDkIxE8GU1aB1pgT4K">插屏</td><td data-page-node-id="3esNGgqDBsbh4WnVbCvh6U">插屏</td><td data-page-node-id="DNygOtCJRmUBHYnecgMMPj">仅结算页，且不在前 3 局出现</td><td data-page-node-id="C1i4wkY8xuDl9g9qTz634O">间隔 ≥ 90 秒，每日 ≤ 8 次</td></tr>
+  </table>
+  </div>
+  <p data-page-node-id="c2mz2cggBg05o6IunFP5fD"><small class="note" data-page-node-id="KN4aDWJ7bfHYMksfMuzBkH">原则：所有广告都必须"玩家主动点"，复活与双倍放在自然的失败/结算节点，绝不打断战斗。小游戏审核对"强制广告"较敏感。</small></p>
+</section>
+
+<!-- ================= 11 ================= -->
+<section id="s11" data-page-node-id="IobOBYwpIHHkYc1cmbFM5Q">
+  <h2 data-page-node-id="yU4QdtsiUauJHOaWo2rz8w"><span class="no" data-page-node-id="IHoIZAMgL72XE1c1MoqziS">拾壹</span>风险清单</h2>
+  <div class="scroll" data-page-node-id="zjM9PAOwBXD6ymCMFRHbJM">
+  <table data-page-node-id="loDPUo8ngIo3JosNcV5b88">
+    <tr data-page-node-id="Tdt3RjeZibOHXP2Px23qgu"><th style="width:44px" data-page-node-id="v8RTo8eCnHOneckrwF8sds">#</th><th style="width:150px" data-page-node-id="d37nDZtIdkygEubo2Etdm9">风险</th><th style="width:70px" data-page-node-id="EmldxvBfN6bnublw7TNABV">概率</th><th style="width:70px" data-page-node-id="3Spk0PEMHtGAAmkXYJ9GCm">影响</th><th data-page-node-id="j3qHHgbwgvHtm0QJjFfw2E">对策</th></tr>
+    <tr data-page-node-id="NEOtE0wLw9na654kDTpEfj"><td data-page-node-id="0hyPSthUHnfoa8Ajzpk6rM">1</td><td data-page-node-id="DSNMVxnLcrGDHY71e6Ifp0">软著/备案周期超预期</td><td data-page-node-id="fGZ7XW8qh47H8AFav1GUsF">高</td><td data-page-node-id="kHX89x1lQ5OQtIG7OwIa4l">高</td><td data-page-node-id="zY3AXYvvqaETTBy3LEj2W3">W1 即提交；开发不依赖审核结果，先做体验版内测</td></tr>
+    <tr data-page-node-id="ITwnilxBDyTBCxB2hzVeLG"><td data-page-node-id="rrtB9pOqCa5X1fIgZHsxEm">2</td><td data-page-node-id="05vY2icL4BK5HocaBLDg0T">按原始经验曲线无法满级</td><td data-page-node-id="aXLPNI7t7cAILAAzuAVojS">确定</td><td data-page-node-id="sKNHGX5UZUrGCoagruf512">高</td><td data-page-node-id="WOsGz9gOhJ75NZBRIj36u8">采用方案 B，且配置表可切回 A 做对照测试</td></tr>
+    <tr data-page-node-id="Yqe1LLvRXHgTQ3W5BjFfj4"><td data-page-node-id="CRA90dGobNj6eEFHSZHmlr">3</td><td data-page-node-id="8NfBsj4gx1oQ4ynC8Gn9zH">25 种鱼美术成本过高</td><td data-page-node-id="1tnHOQ9LMaYTR7CzOpcjLj">中</td><td data-page-node-id="fdH72pDn9Jl2wo3vBvmIrQ">高</td><td data-page-node-id="uPcVEG3KnWZBLNq1njnF3x">1 套通用骨架 + 换色换部件；首版先做 10 种，其余按周补充</td></tr>
+    <tr data-page-node-id="Agu8FhyhqwYAHrEAupgjfW"><td data-page-node-id="8lyjJ4jf7zVWXPAENtCoJT">4</td><td data-page-node-id="yqgEADCScJqbf5UJcJMdBn">内存超限导致 iOS 闪退</td><td data-page-node-id="iAw3sCTiU4XQ8POMLeMyPP">中</td><td data-page-node-id="Zvjz4EEwGYrM2pqxyRGASl">高</td><td data-page-node-id="QZVn3kkGmTppNPBfxSTQx7">对象池、骨骼动画、图集、内存告警降级四件套（见 8.4）</td></tr>
+    <tr data-page-node-id="eILitmxWb70xLK1ylqNmGd"><td data-page-node-id="vKVU6qJlvNX30y5LkP3Gtm">5</td><td data-page-node-id="qWcBYWpVdh4f4Wpk88aXiM">Boss 战过于劝退（吐息秒杀）</td><td data-page-node-id="jkwSc5IUAWflNUyNnZUEo8">中</td><td data-page-node-id="g25G1FSh9cN2owObpHCdSW">中</td><td data-page-node-id="jGgkrBekSS459NaF1dIdsY">吐息前摇 1.5s + 预警线；激励视频复活；<code data-page-node-id="Tq4Abd2q57WDhGyiE5NXtt">beamBlockedByTerrain</code> 作难度开关</td></tr>
+    <tr data-page-node-id="vR0EOPX9mmzCTC4RgzDYl6"><td data-page-node-id="dgJYdXExzio4hed9zp1UmS">6</td><td data-page-node-id="1Go50tIdhBCJaRkSn9W63K">"岩石完全遮挡"判定引发困惑</td><td data-page-node-id="EYrUHgbSFehBpsu6LzIujY">中</td><td data-page-node-id="AOYMxvqU1mX8bWZcOEeywx">中</td><td data-page-node-id="Uc1r2EGdunfGOO3Z0i6Awh">四向射线判定 + 被发现时敌人头顶出现感叹号提示</td></tr>
+    <tr data-page-node-id="GCf5G6A0ASbglkMv4Bk1pf"><td data-page-node-id="EdDB5i2OuXDQToiJdsWQq1">7</td><td data-page-node-id="Wo3GNHyDUttUuoYSxEKjmC">单局 15 分钟对小游戏偏长</td><td data-page-node-id="HUuv97gnJYUP4h5PLvE8Z2">中</td><td data-page-node-id="Nw6ZCwNpyFSNSy0h9MYsCU">中</td><td data-page-node-id="s1p7gvtSVuMaeigm7pPxK9">提供"快速冲级"模式（2 倍经验、深度加速）作为二期；一期先看留存数据</td></tr>
+    <tr data-page-node-id="fKjxSA75GBISOaBDq7PmIe"><td data-page-node-id="Xk5W2vWbsQXEc6dbE6DGPi">8</td><td data-page-node-id="BOEUkXzdCsZ98PwC2vdy1m">审核判定玩法不足</td><td data-page-node-id="LCEBfc8WnnpmICmsgKFy96">低</td><td data-page-node-id="6oqB9XkGLM50DXrgPFER2P">高</td><td data-page-node-id="zkU3F1XAyJ94LBobPidwyu">P6 补齐音效、UI 动效、引导、结算演出后再提审</td></tr>
+    <tr data-page-node-id="gGrVsakcDsMImFHW4ifLuP"><td data-page-node-id="JeIAMAN8Sw8ZU9njnaniNu">9</td><td data-page-node-id="uLPrOSIIrBWmfQ3dyguzWZ">随意改需求导致返工</td><td data-page-node-id="RbvLRoPoNT9PZqIFHJCpNa">中</td><td data-page-node-id="2k66o14JO71scnG4LGemrp">中</td><td data-page-node-id="puE1bh3qQ37IRZibY0Jtzn">M2 内容冻结；此后需求进 backlog 而非当前版本</td></tr>
+  </table>
+  </div>
+</section>
+
+<!-- ================= 12 ================= -->
+<section id="s12" data-page-node-id="zgrtLBnS55o3Qv7LNis5Bo">
+  <h2 data-page-node-id="bi7Y6lzfElXAl6i7qBxt9l"><span class="no" data-page-node-id="aXAA8VYwepLtTHUOhJQZpg">拾贰</span>后续版本规划</h2>
+  <div class="grid g2" data-page-node-id="0kLme5hGxdGVH3KEhyglTK">
+    <div class="card" data-page-node-id="lEoK3st5Xb6jOCymPe6C0O"><h5 data-page-node-id="jI2nTMqfRgNJVXH8HQuKDb">v1.1 · 留存版</h5><p data-page-node-id="U2C1qgnPy2Wa2ELTeEYxI3">图鉴奖励（集齐一阶解锁皮肤）、每日挑战（固定种子的极限冲级）、最快通关排行榜（开放数据域）。</p></div>
+    <div class="card" data-page-node-id="wCkGmSsNXCiTdc4yySqEhz"><h5 data-page-node-id="Uq5cLdjaWZ3TwQxMjoUy9y">v1.2 · 第二海域</h5><p data-page-node-id="Yv4cXFo8dSYUyNYCnGu0tu">"冰冻星球之海"：极寒环境，水面全面结冰，浮冰机制升级为破冰逃生；新增 8 种鱼与 1 个 Boss。</p></div>
+    <div class="card" data-page-node-id="0FfDANMyvA3FnSXQvJS4hC"><h5 data-page-node-id="bS5I6aN9dgYypny7JcQaIY">v1.3 · 深度养成</h5><p data-page-node-id="WFDRi5AfSpK8sxzLggRyGR">鱼种天赋树（每条鱼 3 条分支）、局外成长货币、海域难度层数（类似 Ascension）。</p></div>
+    <div class="card" data-page-node-id="HPishvcMeeWyBsW8CSWc4J"><h5 data-page-node-id="EHMl3hcL4kRn2f6QYftKwQ">v2.0 · 社交</h5><p data-page-node-id="s4e1HcLxQG4ny0Qv2uVRAe">异步 PVP（比拼单局等级/击杀）、公会深海远征、好友助力解锁超凡鱼。</p></div>
+  </div>
+</section>
+
+<!-- ================= 13 ================= -->
+<section id="s13" data-page-node-id="qx6Kq9Bo6KA1ZK6Vh0OYOp">
+  <h2 data-page-node-id="iCUiwJPxVDbvzyvEjzaoI1"><span class="no" data-page-node-id="Q3fTklNsQmfApFWmAfr2kY">拾叁</span>附录</h2>
+
+  <h3 data-page-node-id="WmQd1VxKJBdb3fKKWZXBCw">13.1 交付文件清单</h3>
+  <div class="scroll" data-page-node-id="7fmibTF4HYmZVOPDWQXAnV">
+  <table data-page-node-id="BJwLn6pZrBMpIR196Yn9tD">
+    <tr data-page-node-id="03sVK219o24jpnSdyRlD3G"><th style="width:280px" data-page-node-id="v8N1OwXlxI7wuOSU0Cx7Ic">文件</th><th data-page-node-id="zovgaRsGkCkAgGL1Rmrw5s">说明</th></tr>
+    <tr data-page-node-id="4x0ZbloFxnd23A6Hf8kLxk"><td data-page-node-id="SXc0A4LxzfekvAn8MmgylI"><code data-page-node-id="jrpPO7XzekX9noeUZBizKf">docs/海的意志_游戏设计方案.html</code></td><td data-page-node-id="ol3nCC0cmT7uIJ4zGBaOHl">本文档，可浏览器打开、可直接打印为 PDF</td></tr>
+    <tr data-page-node-id="TOowI1YD7xl1dwJNNvhUyA"><td data-page-node-id="barEVy2PgR1tUurKBuPj02"><code data-page-node-id="BkRz2E4jaZ8L1GhYZdoC7k">config/fish-config.json</code></td><td data-page-node-id="fTJ1qPNrIcwAfUp9W1Yc0o">全部鱼种数值、Boss、技能、经验曲线、刷新权重、可调参数的单一数据源</td></tr>
+  </table>
+  </div>
+
+  <h3 data-page-node-id="pbWEbDPLWH90LD8ihMmFAh">13.2 配置表字段说明</h3>
+  <div class="scroll" data-page-node-id="pLVXdm0WdCjDTPGQoZgeaL">
+  <table data-page-node-id="SO6IaICjJQwyzZiKIhMn9a">
+    <tr data-page-node-id="mVjyQTbDzwcezGAHav1dkr"><th style="width:170px" data-page-node-id="hLVYUi4oaNP33rTx2WB8zn">字段</th><th data-page-node-id="721jzgsvGFJFAIJqiVLsZD">含义</th></tr>
+    <tr data-page-node-id="QVLKh3Vqaw79tPkQrv9iMH"><td data-page-node-id="doESwjKje1kzB6uiixJLwY"><code data-page-node-id="HzhBBAKytl6XdlFeq0GxcT">meta.version</code></td><td data-page-node-id="OqxzgZHPH6qmd8aqifzwdt">配置版本，用于存档兼容与热更比对</td></tr>
+    <tr data-page-node-id="2q45vaN7waGJZGKNqQMMXn"><td data-page-node-id="GvGTBcBZm5Ao1560rdiiBH"><code data-page-node-id="YKyRA0WucvsMEBAlVLAACT">global.growth</code></td><td data-page-node-id="UKNC5toP5f1fZBBY8O1A97">等级系数 λ 的斜率（默认 0.03）与等级上限（300）</td></tr>
+    <tr data-page-node-id="u9sb6ZPltnDr5WZHwFoFCA"><td data-page-node-id="ScjrNetN0hfh69xSFo0bEP"><code data-page-node-id="RYw4tVZrvZLvntHVsRj2v4">global.combat</code></td><td data-page-node-id="zgKr3lrCM5P36QYnQvCKBu">减伤常数 defenseK、暴击倍率、最小伤害</td></tr>
+    <tr data-page-node-id="9OOxUD4s7YRlIUL3hk29oE"><td data-page-node-id="ilwe9fvA5ElHUBvUaxWHqS"><code data-page-node-id="HEvec6SVBBQlG4gN4B2LCO">global.exp</code></td><td data-page-node-id="XrnHrX2aHFkG0eweTCXO5Q">经验曲线方案（A/B）、三阶段基数、阶梯内增幅、击杀经验系数、稀有度系数</td></tr>
+    <tr data-page-node-id="Yfy7avPvX6keHip9ooPDuo"><td data-page-node-id="JkNIeNpnHlFFz7et7Y3QtI"><code data-page-node-id="WIvum42sklr4THvjGu14T6">fish[]</code></td><td data-page-node-id="W5elLRMHT5nNEHRDxfYzdx">鱼种数组：id / 名称 / 稀有度 / 解锁条件 / 三围 / 攻速 / 技能 id / 标签</td></tr>
+    <tr data-page-node-id="bAR0jYjX8ahHF1t9N7kZis"><td data-page-node-id="bEU19HsVlj5FtlqSa7aAGv"><code data-page-node-id="qlOeBTmSnI8SMFtB9ufWDR">skills[]</code></td><td data-page-node-id="bD3f6B0PpnBJ5FU7Tz0G1k">技能定义：类型（damage/buff/summon）、系数、附加状态、CD、射程、是否无视防御</td></tr>
+    <tr data-page-node-id="EZXO9eZqFlhCtzgwYKEOuY"><td data-page-node-id="2nw0jaOLa4bKHDvoqrcavl"><code data-page-node-id="UlP9O8d2QBt82jDdMwbsvU">boss</code></td><td data-page-node-id="1WsV84aatDIh0blpKEapXf">核能巨兽面板、阶段阈值、吐息参数、召唤配置</td></tr>
+    <tr data-page-node-id="Eo7LXxqTNuBD6f8rxeJ4El"><td data-page-node-id="sVyseGcszI1HpdutJKgq1h"><code data-page-node-id="WrHO2BJtGdYnJ3mKLHaf0w">world</code></td><td data-page-node-id="2QoS24losRd8ALr5eGbn23">深度-时间曲线、刷怪权重、洞口/水晶/遗迹/浮冰生成参数</td></tr>
+    <tr data-page-node-id="tFw2kuY9hnRRV5ov3z42lr"><td data-page-node-id="G3lBUigZKBgZ7bwF2KQ7V2"><code data-page-node-id="LAHpfn9mYOdKXGvLbstfBe">relic</code></td><td data-page-node-id="mUpmlT64PIRcblGEhlwQ5k">三处遗迹的记录值与继承比例</td></tr>
+    <tr data-page-node-id="djtg3XJ4rdYzX5S3jS8VmL"><td data-page-node-id="uNYnKDjFXRni20ezYuHaPw"><code data-page-node-id="CzpmR1w0kASxhjYEAy6k9Q">tuning</code></td><td data-page-node-id="dukxvQnmRvVL2BFVGnUXa2">运营期可热更的调参项（Boss 血量系数、同屏上限、吐息是否被地形阻断等）</td></tr>
+  </table>
+  </div>
+
+  <h3 data-page-node-id="Tywn4uzYscygCFlevvtcFu">13.3 一句话总结</h3>
+  <div class="callout ok" data-page-node-id="h92s4SlWp1et3tZB6DPqa2">
+    用 <b data-page-node-id="yLz0mXntpuZmjoakBN2AtH">1 套通用鱼骨架 + 5 档缩放</b> 支撑 25 种鱼与 300 级成长；用 <b data-page-node-id="FCxFkBtH3FS3VUFZa1lwoV">岩体潜行 + 水晶跃级 + 浮冰跳台</b> 把一张横版地图做出三种玩法；用 <b data-page-node-id="cBbeQJALrh0QvHbV0YYKNE">配置表驱动的统一伤害公式</b> 让 25 条鱼的平衡可在一张 Excel 里调完；最后用 <b data-page-node-id="BJBsIoiIYzFzDRmwQe64t7">一条必须躲的蓝色光束</b> 把 15 分钟的成长收束成一场 Boss 战。
+  </div>
+</section>
+
+<footer data-page-node-id="LaSAgP70QRYckYCOKKEusI">
+  《海的意志》游戏设计方案 v0.1 · 2026-12-13 · 本文档为立项与开发依据，数值均可通过 <code data-page-node-id="hRMN9IY5rc6LZEbtmEtaax">config/fish-config.json</code> 调整。<br data-page-node-id="2GhC3oeMMlojly8if3w3uE">
+  平台规则部分依据微信开放社区现行文档整理，正式提审前请以管理后台最新要求为准。
+</footer>
+
+</main>
+</div>
+</body>
+</html>
