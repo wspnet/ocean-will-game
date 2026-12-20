@@ -2,7 +2,7 @@
 // 说明：鱼类属性均为 1 级基础值；实战属性 = 基础值 × max(1, level)
 
 var LEVEL_CAP = 200;
-var ACTIVE_CD = 20; // 所有主动技能冷却 20 秒
+var ACTIVE_CD = 10; // 所有主动技能冷却 10 秒
 var STAT_CAP = 100; // 属性面板每项上限
 
 var STAT_META = [

@@ -52,7 +52,7 @@
         <view class="bar"><view class="bar-fill bar-exp" style="width:{{hud.expPct}}%"></view></view>
         <text class="bar-val">{{hud.exp}}/{{hud.expNeed}}</text>
       </view>
-      <view class="hud-info">攻击 {{hud.atk}} · 防御 {{hud.def}} · 击杀 {{hud.kills}} · 遗迹 {{hud.relics}}/3 · {{hud.time}}s · {{hud.guard ? '防御中' : (hud.guardReady ? '长按「守」可弹反' : '守 冷却中')}}</view>
+      <view class="hud-info">攻击 {{hud.atk}} · 防御 {{hud.def}} · 击杀 {{hud.kills}} · 遗迹 {{hud.relics}}/3 · {{hud.time}}s · 海的祝福持续回血</view>
     </view>
 
     <!-- 虚拟摇杆 -->
@@ -60,17 +60,16 @@
       <view class="stick-base">
         <view class="stick-knob" style="transform:translate({{knob.x}}px,{{knob.y}}px)"></view>
       </view>
-      <text class="stick-tip">拖动移动 · 贴地游可发现洞口</text>
+      <text class="stick-tip">拖动移动 · 贴地游可发现传送门</text>
     </view>
 
-    <!-- 横屏双手握持：右手拇指落点在最右下角，把最常用的「咬」放最右 -->
+    <!-- 右手拇指落点：圆形按钮簇状堆在右下角，与左侧摇杆完全分区 -->
     <view class="action-zone">
-      <button class="act act-item" hover-class="act-hover" bindtap="onAction" data-act="heal">瓶{{items.heal}}</button>
-      <button class="act" hover-class="act-hover" bindtap="onAction" data-act="enter">下潜</button>
-      <button class="act" hover-class="act-hover" bindtap="onAction" data-act="jump">跳</button>
-      <button class="act act-skill" hover-class="act-hover" bindtap="onAction" data-act="skill">{{hud.skillCd > 0 ? hud.skillCd : '技'}}</button>
-      <button class="act act-guard" hover-class="act-guard-hover" bindtouchstart="onGuardStart" bindtouchend="onGuardEnd" bindtouchcancel="onGuardEnd">{{hud.guard ? '守!' : '守'}}</button>
-      <button class="act act-bite" hover-class="act-bite-hover" bindtouchstart="onHoldStart" bindtouchend="onHoldEnd" bindtouchcancel="onHoldEnd" data-act="bite">咬</button>
+      <view class="action-row">
+        <button class="act act-item" hover-class="act-hover" bindtap="onAction" data-act="heal">瓶{{items.heal}}</button>
+        <button class="act act-skill" hover-class="act-hover" bindtap="onAction" data-act="skill">{{hud.skillCd > 0 ? hud.skillCd : '技'}}</button>
+      </view>
+      <button class="act act-bite" hover-class="act-bite-hover" bindtouchstart="onHoldStart" bindtouchend="onHoldEnd" bindtouchcancel="onHoldEnd">咬</button>
     </view>
 
     <view class="hud-skill">技能：{{hud.skillName}}<text wx:if="{{hud.skillKind === 'active'}}"> · CD {{hud.skillCd}}s</text><text wx:else> · 被动</text></view>
@@ -125,7 +124,7 @@
       </scroll-view>
 
       <scroll-view scroll-y class="panel-body" wx:if="{{panel === 'guide'}}">
-        <view class="panel-summary">开局 0 级 · 等级上限 200 · 主动技能统一冷却 20 秒</view>
+        <view class="panel-summary">开局 0 级 · 等级上限 200 · 主动技能统一冷却 10 秒</view>
         <view class="guide-item" wx:for="{{guideList}}" wx:key="t">
           <text class="guide-t">{{item.t}}</text>
           <text class="guide-d">{{item.d}}</text>

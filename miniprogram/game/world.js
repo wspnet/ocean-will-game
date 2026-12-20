@@ -1,6 +1,8 @@
-// 世界生成：海面波浪、浮冰、洋流、水草、石块、洞口、水晶洞穴、遗迹、核辐射桶
+// 世界生成：海面波浪、浮冰、洋流、水草、石块、传送门、水晶洞穴分支、遗迹、核辐射桶
 var D = require('./data.js');
 
+// 世界基准尺寸；growWorld() 会随玩家等级直接放大这个对象，
+// w.bounds 与 BOUNDS 指向同一份，渲染层读 W.BOUNDS 时自动跟着变。
 var BOUNDS = {
   w: 4200,
   surface: 260,      // 海面基准线
@@ -8,6 +10,7 @@ var BOUNDS = {
   caveTop: 1790,
   caveBottom: 2520
 };
+var BASE_W = 4200, BASE_FLOOR = 1700, CAVE_H = 730;
 
 function rng(seed) {
   var a = seed >>> 0;
@@ -72,18 +75,18 @@ function makeGrass(r) {
 
 function makeRocks(r) {
   var rocks = [];
-  // 散落石块
+  // 散落大石块：足够藏下一条鱼
   for (var i = 0; i < 26; i++) {
     rocks.push({ x: range(r, 100, BOUNDS.w - 100), y: BOUNDS.floor - range(r, 20, 80),
-      w: range(r, 60, 130), h: range(r, 45, 100), stacked: false });
+      w: range(r, 150, 270), h: range(r, 120, 230), stacked: false });
   }
   // 堆叠石块（2~3 层）
   for (var s = 0; s < 7; s++) {
     var bx = range(r, 200, BOUNDS.w - 200);
-    var baseW = range(r, 110, 170);
+    var baseW = range(r, 230, 330);
     for (var j = 0; j < 3; j++) {
-      rocks.push({ x: bx + range(r, -20, 20), y: BOUNDS.floor - 30 - j * 62,
-        w: baseW - j * 22, h: 58, stacked: true });
+      rocks.push({ x: bx + range(r, -20, 20), y: BOUNDS.floor - 30 - j * 96,
+        w: baseW - j * 34, h: 92, stacked: true });
     }
   }
   return rocks;
@@ -103,18 +106,33 @@ function makeCave(r) {
   }
   var caveGrass = [];
   var caveRocks = [];
-  for (var g = 0; g < 70; g++) {
+  // 高大水草 + 普通水草，给洞穴更多遮蔽层次
+  for (var g = 0; g < 90; g++) {
+    var tall = r() > 0.62;
     caveGrass.push({ x: range(r, 60, BOUNDS.w - 60), y: BOUNDS.caveBottom - range(r, 10, 50),
-      h: range(r, 40, 100), phase: r() * 6.28 });
+      h: tall ? range(r, 165, 280) : range(r, 40, 100), phase: r() * 6.28, tall: tall });
   }
   for (var t = 0; t < 45; t++) {
     caveRocks.push({ x: range(r, 40, BOUNDS.w - 40), y: BOUNDS.caveBottom - range(r, 5, 30),
       w: range(r, 18, 55), h: range(r, 12, 34) });
   }
-  return { entrances: entrances, crystals: crystals, grass: caveGrass, rocks: caveRocks };
+  // 分支通道：从主洞穴向上 / 向下延伸的岩壁岔道
+  var branches = [];
+  for (var b = 0; b < 7; b++) {
+    branches.push({ x: range(r, 260, BOUNDS.w - 260), w: range(r, 150, 280),
+      y: b % 2 === 0 ? BOUNDS.caveTop - range(r, 40, 130) : BOUNDS.caveBottom - range(r, 80, 180),
+      h: range(r, 260, 470), up: b % 2 === 0 });
+  }
+  return { entrances: entrances, crystals: crystals, grass: caveGrass,
+    rocks: caveRocks, branches: branches };
 }
 
 function createWorld(seed) {
+  // 每局从基础尺寸开始，避免上一局 growWorld 放大后的全局 BOUNDS 带进新局
+  BOUNDS.w = BASE_W;
+  BOUNDS.floor = BASE_FLOOR;
+  BOUNDS.caveTop = BASE_FLOOR + 90;
+  BOUNDS.caveBottom = BASE_FLOOR + 90 + CAVE_H;
   var r = rng(seed || Date.now() % 100000);
   var g = makeGrass(r);
   var w = {
@@ -128,6 +146,7 @@ function createWorld(seed) {
     cave: makeCave(r),
     ices: [],
     barrels: [],
+    cookies: [],
     relics: D.RELICS.map(function (rl, i) {
       return { id: rl.id, name: rl.name, file: rl.file, value: rl.value, label: rl.label,
         x: [700, 2200, 3700][i], y: [640, 1150, BOUNDS.floor - 70][i], opened: false };
@@ -175,7 +194,8 @@ function grassCover(w, x, y, inCave) {
   if (inCave) {
     var cg = w.cave.grass;
     for (var k = 0; k < cg.length; k++) {
-      if (Math.abs(x - cg[k].x) < 34 && y > cg[k].y - cg[k].h && y < cg[k].y + 20) { weak = true; break; }
+      var reach = cg[k].tall ? 48 : 34;
+      if (Math.abs(x - cg[k].x) < reach && y > cg[k].y - cg[k].h && y < cg[k].y + 20) { weak = true; break; }
     }
     return { weak: weak, dense: false };
   }
@@ -207,17 +227,27 @@ function rockBetween(w, x1, y1, x2, y2, inCave) {
   return false;
 }
 
-// 浮冰：等级 > 20 才刷新，size 1~4 决定需要咬几口
-function spawnIce(w, level) {
-  if (level <= 20) return null;
-  var max = Math.min(7, 3 + Math.floor(level / 50));
-  if (w.ices.length >= max) return null;
+// 浮冰：开局起每分钟刷一块；小 3 口 / 大 5 口 / 超大 10 口
+function spawnIce(w) {
+  if (w.ices.length >= 9) return null;
   var r = rng((Date.now() + Math.floor(Math.random() * 99999)) >>> 0);
-  var size = 1 + Math.floor(r() * 4);
+  var sizes = [3, 5, 10];
+  var size = sizes[Math.floor(r() * sizes.length)];
   var ice = { x: range(r, 120, w.bounds.w - 120), size: size, hits: size,
-    w: 60 + size * 26, bob: r() * 6.28, alive: true };
+    w: 84 + size * 11, bob: r() * 6.28, alive: true };
   w.ices.push(ice);
   return ice;
+}
+
+// 海面掉下的饼干：吃下 +100 经验，其他生物也会抢
+function spawnCookie(w) {
+  if (w.cookies.length >= 6) return null;
+  var r = rng((Date.now() * 7 + Math.floor(Math.random() * 99999)) >>> 0);
+  var x = range(r, 120, w.bounds.w - 120);
+  var c = { x: x, y: waveY(w, x, w.time) + 24, vy: 20,
+    bob: r() * 6.28, alive: true };
+  w.cookies.push(c);
+  return c;
 }
 
 function spawnBarrel(w) {
@@ -238,13 +268,66 @@ function iceAt(w, x, y) {
   return null;
 }
 
+// 传送门：游到门中心即触发，不再需要按键
 function entranceNear(w, x, y) {
-  if (Math.abs(y - w.bounds.floor) > 55) return null; // 必须贴着地面游动
   for (var i = 0; i < w.cave.entrances.length; i++) {
     var e = w.cave.entrances[i];
-    if (Math.abs(x - e.x) < e.w * 0.6) return e;
+    if (Math.abs(x - e.x) < 48 && Math.abs(y - (e.y + 10)) < 66) return e;
   }
   return null;
+}
+
+function caveExitNear(w, x, y) {
+  if (y > BOUNDS.caveTop + 200) return null;
+  for (var i = 0; i < w.cave.entrances.length; i++) {
+    var e = w.cave.entrances[i];
+    if (Math.abs(x - e.caveX) < 52) return e;
+  }
+  return null;
+}
+
+// 海洋与洞穴随玩家等级变宽变深；贴地装饰整体下移，新区域补上草与石块
+function growWorld(w, level) {
+  var nw = BASE_W + level * 12;
+  var nfloor = BASE_FLOOR + level * 2;
+  if (nw <= BOUNDS.w && nfloor <= BOUNDS.floor) return false;
+  var r = rng(((w.seed || 1) + level * 7919) >>> 0);
+  var dFloor = nfloor - BOUNDS.floor;
+  var oldW = BOUNDS.w, i;
+  for (i = 0; i < w.grass.length; i++) w.grass[i].y += dFloor;
+  for (i = 0; i < w.grassZones.length; i++) w.grassZones[i].y += dFloor;
+  for (i = 0; i < w.rocks.length; i++) w.rocks[i].y += dFloor;
+  for (i = 0; i < w.cave.entrances.length; i++) w.cave.entrances[i].y += dFloor;
+  for (i = 0; i < w.relics.length; i++) if (w.relics[i].y > BASE_FLOOR - 200) w.relics[i].y += dFloor;
+  for (i = 0; i < w.cave.grass.length; i++) w.cave.grass[i].y += dFloor;
+  for (i = 0; i < w.cave.rocks.length; i++) w.cave.rocks[i].y += dFloor;
+  for (i = 0; i < w.cave.crystals.length; i++) w.cave.crystals[i].y += dFloor;
+  for (i = 0; i < w.cave.branches.length; i++) w.cave.branches[i].y += dFloor;
+
+  var addGrass = Math.min(26, Math.floor((nw - oldW) / 90) + 3);
+  for (i = 0; i < addGrass; i++) {
+    w.grass.push({ x: range(r, oldW + 20, nw - 20), y: nfloor - range(r, 10, 70),
+      h: range(r, 45, 115), phase: r() * 6.28, thick: r() > 0.7 });
+    if (i % 3 === 0) w.grassZones.push({ x: range(r, oldW + 20, nw - 320),
+      y: nfloor - 130, w: range(r, 170, 290), h: 140 });
+  }
+  var addRocks = Math.min(8, Math.floor((nw - oldW) / 300) + 2);
+  for (i = 0; i < addRocks; i++) {
+    w.rocks.push({ x: range(r, oldW + 40, nw - 40), y: nfloor - range(r, 20, 80),
+      w: range(r, 150, 270), h: range(r, 120, 230), stacked: false });
+  }
+  for (i = 0; i < addGrass; i++) {
+    var tall = r() > 0.6;
+    w.cave.grass.push({ x: range(r, oldW + 20, nw - 20),
+      y: nfloor + 90 + CAVE_H - range(r, 10, 50),
+      h: tall ? range(r, 165, 280) : range(r, 40, 100), phase: r() * 6.28, tall: tall });
+  }
+
+  BOUNDS.w = nw;
+  BOUNDS.floor = nfloor;
+  BOUNDS.caveTop = nfloor + 90;
+  BOUNDS.caveBottom = nfloor + 90 + CAVE_H;
+  return true;
 }
 
 module.exports = {
@@ -255,9 +338,12 @@ module.exports = {
   grassCover: grassCover,
   rockBetween: rockBetween,
   spawnIce: spawnIce,
+  spawnCookie: spawnCookie,
   spawnBarrel: spawnBarrel,
   iceAt: iceAt,
   entranceNear: entranceNear,
+  caveExitNear: caveExitNear,
+  growWorld: growWorld,
   rng: rng,
   range: range
 };

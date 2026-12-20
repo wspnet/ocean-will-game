@@ -12,9 +12,10 @@ var BODY_GAP = 96;     // 玩家与敌鱼最小中心距（硬分离，绝不重
 var FISH_GAP = 76;     // 敌鱼彼此最小中心距
 var BITE_REACH = 205;  // 玩家咬合有效距离
 var WINDUP = 0.62;     // 敌鱼攻击前摇（可读的预警时间）
-var GUARD_MAX = 1.6;   // 单次防御最长
-var GUARD_CD = 1.1;    // 防御冷却
-var PARRY_WINDOW = 0.30; // 完美格挡窗口（按下防御后）
+var BLESSING = 0.01;   // 海的祝福：每秒回复最大血量的 1%（遮蔽中翻倍）
+var COOKIE_EXP = 100;  // 饼干经验
+var FISH_GROW = 0.3;   // 其他鱼升级所需经验系数
+var MINUTE = 60;       // 每分钟类事件的统一周期
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 function dist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
 function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -43,8 +44,13 @@ function Game(opts) {
   this.fx = [];
   this.kills = 0;
   this.geneGain = 0;
-  this.iceTimer = 8;
+  this.iceTimer = MINUTE;      // 开局起每分钟一块浮冰
   this.barrelTimer = 18;
+  this.cookieTimer = 8;        // 海面掉饼干
+  this.minuteFishTimer = MINUTE; // 每分钟刷一只同级鱼
+  this.portalCd = 0;
+  this.giftDone = false;
+  this.gift = null;
   this.spawnTimer = 0;
   this.hudTimer = 0;
   this.boss = null;
@@ -58,11 +64,13 @@ function Game(opts) {
     biteCd: 0, skillCd: 0, hitCount: 0, onIce: false,
     shellUntil: 0, luredUntil: 0, flyingUntil: 0,
     poison: null, clampUntil: 0, invuln: 0, lastHitBy: null,
-    biteWindup: 0, guardUntil: 0, guardStart: -9, guardCd: 0, combo: 0
+    biteWindup: 0, mouthUntil: 0, combo: 0
   };
   this.recalc();
   this.player.hp = this.player.maxHp;
   this.lastFishSpawn = 0;
+  // 一局一个的礼物盒：开局就漂在海面，咬一口给 1 基因点
+  this.gift = { x: 620 + Math.random() * (W.BOUNDS.w - 1240), y: 0 };
   this._frame = this._frame.bind(this);
 }
 
@@ -127,7 +135,6 @@ Game.prototype.getHud = function () {
     kills: this.kills, time: Math.floor(this.time),
     relics: this.save.relics.length, ice: this.world.ices.length,
     boss: !!this.boss, onIce: p.onIce,
-    guard: this.time < p.guardUntil, guardReady: this.time >= p.guardCd,
     combo: p.combo || 0
   };
 };
@@ -136,7 +143,7 @@ Game.prototype.toast = function (text, color) { this.emit('toast', { text: text,
 Game.prototype.sfx = function (name) { this.emit('sfx', { name: name }); };
 
 // ---------- 生成 ----------
-Game.prototype.spawnFish = function (initial) {
+Game.prototype.spawnFish = function (initial, timed) {
   if (this.fishes.length > 26) return;
   var r = Math.random();
   var fishDef, level, tier = 'common';
@@ -151,13 +158,15 @@ Game.prototype.spawnFish = function (initial) {
   } else {
     fishDef = D.FISH[Math.floor(Math.random() * D.FISH.length)];
   }
-  level = clamp(this.player.level + Math.floor(rnd(-1, 3)), 1, D.LEVEL_CAP);
+  // 每分钟事件刷出的鱼：等级与玩家相同，落在地图随机位置
+  level = timed ? clamp(this.player.level, 1, D.LEVEL_CAP)
+    : clamp(this.player.level + Math.floor(rnd(-1, 3)), 1, D.LEVEL_CAP);
   var l = D.lambda(level);
   var maxHp = fishDef.hp * l * (tier === 'apex' ? 1.4 : 1);
   var f = {
     id: 'e' + (this.time.toFixed(3)) + Math.random().toString(36).slice(2, 6),
     def: fishDef, tier: tier, level: level,
-    x: clamp(this.player.x + rnd(-850, 850), 120, W.BOUNDS.w - 120),
+    x: timed ? rnd(120, W.BOUNDS.w - 120) : clamp(this.player.x + rnd(-850, 850), 120, W.BOUNDS.w - 120),
     y: inCave ? rnd(W.BOUNDS.caveTop + 120, W.BOUNDS.caveBottom - 90) : rnd(W.BOUNDS.surface + 90, W.BOUNDS.floor - 90),
     vx: 0, vy: 0, facing: 1, maxHp: maxHp, hp: maxHp,
     atk: fishDef.atk * l * (tier === 'apex' ? 1.2 : 1),
@@ -166,14 +175,15 @@ Game.prototype.spawnFish = function (initial) {
     lureTo: null, lureUntil: 0, clampedUntil: 0, clampTick: 0,
     poison: null, knockUntil: 0, wanderT: 0, wander: { x: 0, y: 0 },
     windupT: 0, lungeUntil: 0, staggerUntil: 0, stance: 0,
+    growExp: 0, prey: null, mouthUntil: 0,
     slot: Math.floor(Math.random() * 5), duelSide: Math.random() < 0.5 ? -1 : 1
   };
   if (initial) {
     f.x = clamp(this.player.x + rnd(-900, 900), 100, W.BOUNDS.w - 100);
     f.y = clamp(this.player.y + rnd(-500, 500), W.BOUNDS.surface + 80, W.BOUNDS.floor - 80);
   }
-  // 不在玩家身上刷鱼：留出可见的对峙距离
-  if (Math.abs(f.x - this.player.x) < 200 && Math.abs(f.y - this.player.y) < 180) {
+  // 不在玩家身上刷鱼：留出可见的对峙距离（定时随机刷不受此限制）
+  if (!timed && Math.abs(f.x - this.player.x) < 200 && Math.abs(f.y - this.player.y) < 180) {
     f.x = clamp(this.player.x + (Math.random() < 0.5 ? -1 : 1) * rnd(240, 420), 100, W.BOUNDS.w - 100);
   }
   this.fishes.push(f);
@@ -206,57 +216,56 @@ Game.prototype.action = function (name) {
   if (this.paused || this.over || !this.running) return;
   if (name === 'bite') this.bite();
   else if (name === 'skill') this.useSkill();
-  else if (name === 'jump') this.jump();
-  else if (name === 'enter') this.enterCave();
   else if (name === 'heal') this.useHeal();
 };
 
-Game.prototype.jump = function () {
-  var p = this.player;
-  if (this.zone === 'cave') {
-    // 洞穴内贴着出口上浮即可回到外海
-    var e = this.caveExitNear();
-    if (e) { this.leaveCave(e); return; }
-  }
-  if (p.onIce) { p.onIce = false; p.vy = -80; this.sfx('jump'); return; }
-  p.vy = -430;
-  this.sfx('jump');
-  p.invuln = this.time + 0.25;
+// 张嘴动画：所有咬合（玩家咬、敌鱼蓄力、鱼咬鱼）共用
+Game.prototype.openMouth = function (u, dur) {
+  u.mouthUntil = this.time + (dur || 0.3);
 };
 
-Game.prototype.caveExitNear = function () {
-  var p = this.player;
-  if (p.y > W.BOUNDS.caveTop + 180) return null;
-  var es = this.world.cave.entrances;
-  for (var i = 0; i < es.length; i++) if (Math.abs(p.x - es[i].caveX) < 110) return es[i];
-  return null;
+// ---------- 传送门：游到中心自动传送，无需任何按键 ----------
+Game.prototype.teleportToCave = function (e) {
+  this.zone = 'cave';
+  e.discovered = true;
+  this.player.x = e.caveX;
+  this.player.y = W.BOUNDS.caveTop + 240;
+  this.player.vx = 0; this.player.vy = 0;
+  this.portalCd = 1.6;
+  this.sfx('zoneCave');
+  this.emit('zone', { zone: 'cave', name: '水晶洞穴' });
+  this.toast('传送至水晶洞穴 · 水晶咬 3 口掉落经验水晶', '#a8e9ff');
 };
 
-Game.prototype.enterCave = function () {
-  if (this.zone === 'cave') {
-    var e = this.caveExitNear();
-    if (e) this.leaveCave(e);
-    return;
-  }
-  var e2 = W.entranceNear(this.world, this.player.x, this.player.y);
-  if (e2) {
-    this.zone = 'cave';
-    e2.discovered = true;
-    this.player.x = e2.caveX;
-    this.player.y = W.BOUNDS.caveTop + 170;
-    this.player.vx = 0; this.player.vy = 0;
-    this.sfx('zoneCave');
-    this.emit('zone', { zone: 'cave', name: '水晶洞穴' });
-    this.toast('进入水晶洞穴 · 水晶咬 3 口掉落经验水晶', '#a8e9ff');
-  }
-};
-
-Game.prototype.leaveCave = function (e) {
+Game.prototype.teleportToSea = function (e) {
   this.zone = 'sea';
   this.player.x = e.x;
-  this.player.y = W.BOUNDS.floor - 80;
+  this.player.y = W.BOUNDS.floor - 140;
+  this.player.vx = 0; this.player.vy = 0;
+  this.portalCd = 1.6;
   this.sfx('zoneSea');
   this.emit('zone', { zone: 'sea', name: '外海' });
+};
+
+Game.prototype.updatePortal = function (dt) {
+  this.portalCd = Math.max(0, this.portalCd - dt);
+  var p = this.player, w = this.world;
+  if (this.zone === 'sea') {
+    var e = W.entranceNear(w, p.x, p.y);
+    if (e && this.portalCd <= 0) { this.teleportToCave(e); return; }
+    for (var i = 0; i < w.cave.entrances.length; i++) {
+      var en = w.cave.entrances[i];
+      if (Math.abs(p.x - en.x) < 190 && Math.abs(p.y - en.y) < 100 && !en.discovered) {
+        en.discovered = true;
+        this.sfx('discover');
+        this.emit('cavefound', { count: w.cave.entrances.filter(function (x) { return x.discovered; }).length });
+        this.toast('发现传送门 · 游到中心即可传送', '#8fffc4');
+      }
+    }
+  } else if (this.portalCd <= 0) {
+    var e2 = W.caveExitNear(w, p.x, p.y);
+    if (e2) this.teleportToSea(e2);
+  }
 };
 
 Game.prototype.useHeal = function () {
@@ -275,18 +284,17 @@ Game.prototype.damage = function (atk, defVal) {
 Game.prototype.bite = function () {
   var p = this.player;
   if (p.biteCd > 0 || p.biteWindup > 0 || p.clampUntil > this.time) return;
-  if (this.time < p.guardUntil) { this.sfx('deny'); return; } // 防御姿态下不能进攻
   p.biteCd = 0.52;
   p.biteWindup = 0.13;   // 张嘴前摇：出招看得见
   p.hitCount += 1;
+  this.openMouth(p, 0.3);
   this.sfx('bite');
-  this.fx.push({ x: p.x + p.facing * 46, y: p.y, t: 0.13, max: 0.13, type: 'biteTell', dir: p.facing });
 };
 
 // 前摇结束后才结算：只与正前方、交锋距离内最近的一条鱼交手
 Game.prototype.resolveBite = function () {
   var p = this.player;
-  this.fx.push({ x: p.x + p.facing * DUEL_GAP * 0.5, y: p.y, t: 0.24, type: 'bite', dir: p.facing });
+  this.openMouth(p, 0.26);
   var best = null, bd = 1e9, hitAny = false;
   for (var i = 0; i < this.fishes.length; i++) {
     var f = this.fishes[i];
@@ -336,6 +344,19 @@ Game.prototype.resolveBite = function () {
     if (p.fish.skill && p.fish.skill.effect === 'venomBody') this.applyPoison(best, 50 * D.lambda(p.level), 10);
     if (p.fish.skill && p.fish.skill.effect === 'knockFar') {
       best.vx = p.facing * 900; best.knockUntil = this.time + 0.55;
+    }
+  }
+
+  // 海面礼物盒：咬一口得 1 基因点，一局仅一个（优先于浮冰，避免被抢咬合）
+  if (!hitAny && this.zone === 'sea' && this.gift && !this.giftDone) {
+    var gx = this.gift.x, gy = W.waveY(this.world, gx, this.time) - 14;
+    if (Math.abs(gx - p.x) < 110 && Math.abs(gy - p.y) < 110) {
+      this.giftDone = true; this.gift = null;
+      S.addGene(this.save, 1); this.geneGain += 1;
+      this.sfx('gene');
+      this.toast('礼物盒 · 基因点 +1', '#ffe08a');
+      this.burst(gx, gy, '#ffe08a', 16);
+      hitAny = true;
     }
   }
 
@@ -460,12 +481,14 @@ Game.prototype.killFish = function (f, byPlayer) {
   }
   var grp = { left: 4, exp: 0 };
   var tasty = f.def && f.def.skill && f.def.skill.effect === 'tastyMeat';
-  var exp = (D.expNeed(f.level) * 0.55 + 60) * (tasty ? 2 : 1) * (f.tier === 'apex' ? 3 : 1);
+  // 这条鱼的「全部经验」化成肉：升到当前等级累计所需经验
+  var exp = D.expNeed(Math.max(1, f.level)) * (tasty ? 2 : 1) * (f.tier === 'apex' ? 3 : 1);
   grp.exp = exp;
+  var meatSize = 9 + Math.min(30, f.level * 0.2); // 肉大小由这条鱼的等级决定
   for (var i = 0; i < 4; i++) {
     this.meats.push({ x: f.x + rnd(-30, 30), y: f.y + rnd(-25, 25),
-      vx: rnd(-50, 50), vy: rnd(-40, 10), group: grp, life: 26,
-      color: f.tier === 'apex' ? '#ff9ad0' : (f.tier === 'titan' ? '#ffd24a' : '#ff9a86') });
+      vx: rnd(-50, 50), vy: rnd(-40, 10), group: grp, life: 30,
+      value: exp / 4, size: meatSize, color: '#e8504a' });
   }
   this.burst(f.x, f.y, f.def.color || '#ff9a86', 10);
   this.sfx(f.id === 'boss' ? 'bosskill' : 'kill');
@@ -474,6 +497,48 @@ Game.prototype.killFish = function (f, byPlayer) {
     var res = S.addKill(this.save, f.def.id);
     if (res.unlocked) this.emit('unlock', { name: res.unlocked.name });
     if (f.tier === 'apex') { S.addGene(this.save, 1); this.geneGain += 1; this.toast('超凡鱼类击杀 · 基因点 +1', '#b6ff7a'); }
+  }
+};
+
+// ---------- 其他生物成长与互咬 ----------
+Game.prototype.fishEat = function (f, value) {
+  f.hp = Math.min(f.maxHp, f.hp + value);       // 吃肉 / 饼干回血
+  f.growExp = (f.growExp || 0) + value;
+  var need = D.expNeed(Math.min(D.LEVEL_CAP, f.level + 1)) * FISH_GROW;
+  if (f.growExp >= need && f.level < D.LEVEL_CAP) this.levelUpFish(f, 1);
+};
+
+Game.prototype.levelUpFish = function (f, n) {
+  f.level = Math.min(D.LEVEL_CAP, f.level + n);
+  var l = D.lambda(f.level), oldMax = f.maxHp;
+  f.maxHp = f.def.hp * l * (f.tier === 'apex' ? 1.4 : 1);
+  f.atk = f.def.atk * l * (f.tier === 'apex' ? 1.2 : 1);
+  f.defVal = f.def.def * l;
+  f.hp = Math.min(f.maxHp, f.hp + (f.maxHp - oldMax) + f.maxHp * 0.25);
+  f.growExp = 0;
+  this.burst(f.x, f.y, '#ffe08a', 6);
+};
+
+Game.prototype.fishBiteFish = function (f, prey) {
+  f.biteCd = 1.4;
+  this.openMouth(f, 0.34);      // 鱼咬其他鱼的张嘴动画
+  f.facing = prey.x > f.x ? 1 : -1;
+  var dmg = this.damage(f.atk * 0.6, prey.defVal);
+  prey.hp -= dmg;
+  this.floatText(prey.x, prey.y - 22, '-' + Math.floor(dmg), '#ffb4a0');
+  this.burst((f.x + prey.x) / 2, (f.y + prey.y) / 2, '#fff0c8', 4);
+  if (prey.hp <= 0) this.killFish(prey, false);
+};
+
+// 用快照遍历，避免击杀掉肉时 splice 打乱主 AI 循环
+Game.prototype.updateFishCombat = function () {
+  var list = this.fishes.slice();
+  for (var i = 0; i < list.length; i++) {
+    var f = list[i];
+    if (f.hp <= 0 || this.fishes.indexOf(f) < 0) continue;
+    var prey = f.prey;
+    if (!prey || prey.hp <= 0 || this.fishes.indexOf(prey) < 0) continue;
+    if (dist(f, prey) < 105 && f.biteCd <= 0) this.fishBiteFish(f, prey);
   }
 };
 
@@ -568,7 +633,7 @@ Game.prototype.levelUp = function (n) {
   this.burst(p.x, p.y, '#ffe08a', 20);
   this.sfx('levelup');
   this.emit('levelup', { level: p.level });
-  if (p.level > 20 && this.world.ices.length === 0) W.spawnIce(this.world, p.level);
+  W.growWorld(this.world, p.level);   // 海洋与洞穴随等级变大
   if (p.level === 100) this.toast('100 级 · 洞穴开始刷新超凡鱼类', '#ff9ad0');
   if (p.level > 100 && this.save.relics.length >= 3) this.spawnBoss();
 };
@@ -594,21 +659,16 @@ Game.prototype.update = function (dt) {
   }
   this.updatePlayer(dt);
   this.updateFishes(dt);
+  this.updateFishCombat();
   this.updatePickups(dt);
   this.updateWorld(dt);
   this.separate();   // 放在最后：本帧新刷出的鱼也要立刻分开，绝不重叠
   this.updateFx(dt);
 
-  // 洞口发现：必须贴着地面游动
-  if (this.zone === 'sea') {
-    var e = W.entranceNear(w, p.x, p.y);
-    if (e && !e.discovered) {
-      e.discovered = true;
-      this.sfx('discover');
-      this.emit('cavefound', { count: this.world.cave.entrances.filter(function (x) { return x.discovered; }).length });
-      this.toast('浓密水草下发现洞口（贴地按「下潜」进入）', '#8fffc4');
-    }
-  }
+  // 海的祝福：每秒回 1% 最大血量，水草 / 石块中翻倍
+  var cover = this.playerCover();
+  p.hp = Math.min(p.maxHp, p.hp + p.maxHp * BLESSING * (cover ? 2 : 1) * dt);
+  this.updatePortal(dt);
 };
 
 Game.prototype.updatePlayer = function (dt) {
@@ -622,7 +682,7 @@ Game.prototype.updatePlayer = function (dt) {
   if (sx !== 0) p.facing = sx > 0 ? 1 : -1;
 
   var cur = inCave ? null : W.currentAt(w, p.x, p.y);
-  var speed = p.speed * (p.onIce ? 0.35 : 1) * (this.time < p.guardUntil ? 0.42 : 1);
+  var speed = p.speed * (p.onIce ? 0.35 : 1);
   var tvx = sx * speed + (cur ? cur.vx : 0);
   var tvy = sy * speed + (cur ? cur.vy : 0);
   p.vx += (tvx - p.vx) * Math.min(1, dt * 7);
@@ -653,17 +713,22 @@ Game.prototype.updatePlayer = function (dt) {
   if (p.y >= maxY && p.vy > 0) p.vy = 0;
 };
 
-Game.prototype.playerStealth = function () {
-  var p = this.player, w = this.world;
-  if (p.onIce || this.time < p.flyingUntil) return true;
-  var g = W.grassCover(w, p.x, p.y, this.zone === 'cave');
-  if (g.dense) return true;
-  // 紧贴大石块背后也算遮挡身形
-  for (var i = 0; i < w.rocks.length; i++) {
-    var rk = w.rocks[i];
-    if (Math.abs(p.x - rk.x) < rk.w * 0.5 + 30 && Math.abs(p.y - (rk.y - rk.h * 0.5)) < rk.h * 0.5 + 30) return true;
+// 水草 / 大石块遮蔽：既是隐身，也是回血翻倍的判定
+Game.prototype.playerCover = function () {
+  var p = this.player, w = this.world, inCave = this.zone === 'cave';
+  var g = W.grassCover(w, p.x, p.y, inCave);
+  if (g.weak || g.dense) return true;
+  var rocks = inCave ? w.cave.rocks : w.rocks;
+  for (var i = 0; i < rocks.length; i++) {
+    var rk = rocks[i];
+    if (Math.abs(p.x - rk.x) < rk.w * 0.5 + 26 &&
+        p.y > rk.y - rk.h - 20 && p.y < rk.y + 26) return true;
   }
   return false;
+};
+
+Game.prototype.playerStealth = function () {
+  return this.player.onIce || this.time < this.player.flyingUntil || this.playerCover();
 };
 
 Game.prototype.updateFishes = function (dt) {
@@ -689,13 +754,25 @@ Game.prototype.updateFishes = function (dt) {
     }
 
     var d = dist(f, p);
-    var canSee = d < 380 && !stealth && this.time > f.blindUntil;
+    // 敌意规则：周围有等级不高于自己的其他生物时先互相争斗，落单才会攻击玩家；
+    // 绝不主动攻击比自己更高等级的目标。
+    var prey = null, pd = 360;
+    for (var pi = 0; pi < this.fishes.length; pi++) {
+      var o = this.fishes[pi];
+      if (o === f || o.hp <= 0 || o.level > f.level) continue;
+      var od = dist(f, o);
+      if (od < pd) { pd = od; prey = o; }
+    }
+    f.prey = prey;
+
+    var canSee = d < 380 && !stealth && !prey && p.level <= f.level && this.time > f.blindUntil;
     if (canSee && !inCave) canSee = !W.rockBetween(w, f.x, f.y, p.x, p.y, false);
     for (var c = 0; c < this.clouds.length; c++) {
       var cl = this.clouds[c];
       if (cl.color === '#2b1a4d' && dist(f, cl) < cl.r * 0.7) canSee = false;
     }
-    if (canSee) { f.target = p; f.loseT = 0; }
+    if (stealth) { f.target = null; f.loseT = 0; }   // 进入水草 / 石头立刻失去攻击目标
+    else if (canSee) { f.target = p; f.loseT = 0; }
     else if (f.target) {
       f.loseT += dt;
       if (f.loseT > 3 || d > 700) f.target = null; // 丢失攻击目标
@@ -715,6 +792,11 @@ Game.prototype.updateFishes = function (dt) {
     }
     if (f.lureTo && this.time < f.lureUntil) {
       tx = f.lureTo.x; ty = f.lureTo.y; sp = 190; f.facing = tx > f.x ? 1 : -1;
+    } else if (prey) {
+      // 追猎其他鱼：不锁玩家，靠近后由 updateFishCombat 结算张嘴撕咬
+      tx = prey.x; ty = prey.y; sp = 158;
+      f.facing = prey.x > f.x ? 1 : -1;
+      f.target = null; f.loseT = 0;
     } else if (f.target) {
       var dp = this.duelTarget(f);
       tx = dp.x; ty = dp.y;
@@ -753,16 +835,17 @@ Game.prototype.updateFishes = function (dt) {
       Math.abs(f.x - (p.x + p.facing * DUEL_GAP)) < 105) {
       f.windupT = WINDUP;
       f.biteCd = f.tier === 'titan' ? 2.4 : 2.0;
+      this.openMouth(f, WINDUP + 0.24);
       this.sfx('tell');
       this.fx.push({ x: f.x, y: f.y, t: WINDUP, max: WINDUP, type: 'tellRing' });
     }
 
     var dx = tx - f.x, dy = ty - f.y;
     var len = Math.sqrt(dx * dx + dy * dy) || 1;
-    var goalX = f.target || (f.lureTo && this.time < f.lureUntil) ? sp : sp * 0.62;
+    var goalX = (f.target || prey || (f.lureTo && this.time < f.lureUntil)) ? sp : sp * 0.62;
     var cur = inCave ? null : W.currentAt(w, f.x, f.y);
     // 已锁定的鱼减弱洋流影响，保证正面交锋站位不被水流冲散
-    var cf = f.target ? 0.25 : 0.6;
+    var cf = (f.target || prey) ? 0.25 : 0.6;
     var vx = dx / len * goalX + (cur ? cur.vx * cf : 0);
     var vy = dy / len * goalX + (cur ? cur.vy * cf : 0);
     if (this.time < f.knockUntil) vx = f.vx;
@@ -789,22 +872,7 @@ Game.prototype.updateFishes = function (dt) {
   }
 };
 
-// ---------- 正面交锋：防御、对峙站位、硬分离、攻防结算 ----------
-Game.prototype.guardStart = function () {
-  if (this.paused || this.over || !this.running) return;
-  var p = this.player;
-  if (this.time < p.guardCd) { this.sfx('deny'); return; }
-  p.guardUntil = this.time + GUARD_MAX;
-  p.guardStart = this.time;
-  p.guardCd = this.time + GUARD_MAX + GUARD_CD;
-  this.sfx('guard');
-  this.fx.push({ x: p.x, y: p.y, t: 0.4, max: 0.4, type: 'guardRing' });
-};
-Game.prototype.guardEnd = function () {
-  var p = this.player;
-  if (this.time < p.guardUntil) { p.guardUntil = 0; p.guardCd = this.time + 0.5; }
-};
-
+// ---------- 正面交锋：对峙站位、硬分离、攻防结算 ----------
 // 敌鱼锁定后不冲玩家中心，而是绕到玩家正面的对峙位，与玩家面对面
 Game.prototype.duelTarget = function (f) {
   var p = this.player;
@@ -876,63 +944,80 @@ Game.prototype.separate = function () {
   }
 };
 
-// 一次咬合在两鱼中点结算：格挡 / 完美弹反 / 正常受击
+// 一次咬合在两鱼中点结算：防御是属性面板数值，不再有格挡技能
 Game.prototype.clash = function (f) {
   var p = this.player;
   var mx = (f.x + p.x) / 2, my = (f.y + p.y) / 2;
-  var facingOk = (f.x - p.x) * p.facing > 0;
-  var guarding = this.time < p.guardUntil;
-  var perfect = guarding && facingOk && (this.time - p.guardStart) < PARRY_WINDOW;
-  this.fx.push({ x: mx, y: my, t: 0.38, max: 0.38, type: 'clash',
-    color: perfect ? '#9fe6ff' : '#ffb4a0' });
-  this.burst(mx, my, perfect ? '#bff2ff' : '#ffd9c0', 8);
-  this.shake = perfect ? 9 : 6;
+  this.fx.push({ x: mx, y: my, t: 0.38, max: 0.38, type: 'clash', color: '#ffb4a0' });
+  this.burst(mx, my, '#ffd9c0', 8);
+  this.shake = 6;
   f.biteCd = f.tier === 'titan' ? 1.5 : 1.35;
-  if (perfect) {
-    this.sfx('parry');
-    f.staggerUntil = this.time + 1.25;
-    f.windupT = 0; f.lungeUntil = 0; f.stance = 0;
-    f.vx = -p.facing * 620; f.knockUntil = this.time + 0.45;
-    p.combo = (p.combo || 0) + 1;
-    this.floatText(p.x, p.y - 54, '完美格挡 · 破绽!', '#9fe6ff');
-    this.toast('弹反成功 · 趁破绽反咬伤害 ×2.2', '#9fe6ff');
-    return;
-  }
-  if (guarding && facingOk) {
-    this.sfx('guard');
-    this.hurtPlayer(f.atk * 0.16, f);
-    this.floatText(p.x, p.y - 54, '挡下!', '#8fffc4');
-    f.vx = -p.facing * 200; f.knockUntil = this.time + 0.22;
-    return;
-  }
+  this.openMouth(f, 0.3);
   this.sfx('clash');
   this.hurtPlayer(f.atk, f);
   p.vx += ((f.x - p.x) > 0 ? -1 : 1) * 150;
 };
 
 Game.prototype.updatePickups = function (dt) {
-  var p = this.player;
-  var i, m;
-  // 肉块：吃完一条鱼的全部肉才获得这条鱼的全部经验
+  var p = this.player, w = this.world;
+  var i, j, m, f;
+  // 肉块：吃满一条鱼的全部肉才拿到全部经验；吃肉回等同经验的血量，其他生物也会抢
   for (i = this.meats.length - 1; i >= 0; i--) {
     m = this.meats[i];
     m.life -= dt;
     m.vx *= (1 - dt * 2); m.vy += 22 * dt;
     m.x += m.vx * dt; m.y += m.vy * dt;
     if (m.life <= 0) { this.meats.splice(i, 1); continue; }
-    if (dist(m, p) < 52) {
+    var reach = 44 + (m.size || 10) * 0.5;
+    var value = m.value || m.group.exp / 4;
+    if (dist(m, p) < reach) {
       this.meats.splice(i, 1);
       m.group.left -= 1;
       this.burst(m.x, m.y, m.color, 4);
       this.sfx('eat');
+      p.hp = Math.min(p.maxHp, p.hp + value);
       if (m.group.left <= 0) {
         this.sfx('exp');
         this.addExp(m.group.exp);
         this.floatText(p.x, p.y - 46, '+' + Math.floor(m.group.exp) + ' 经验', '#9fe6ff');
       }
+      continue;
+    }
+    for (j = 0; j < this.fishes.length; j++) {
+      f = this.fishes[j];
+      if (f.hp > 0 && dist(m, f) < reach) {
+        this.meats.splice(i, 1);
+        m.group.left -= 1;
+        this.fishEat(f, value);
+        break;
+      }
     }
   }
-  // 经验水晶：吃掉必定升 1 级
+  // 海面掉下的饼干：+100 经验并回血；其他生物也能吃来升级
+  for (i = w.cookies.length - 1; i >= 0; i--) {
+    var ck = w.cookies[i];
+    ck.y += ck.vy * dt;
+    if (ck.y > W.BOUNDS.surface + 620) ck.vy = 0;
+    if (dist(ck, p) < 50) {
+      w.cookies.splice(i, 1);
+      this.addExp(COOKIE_EXP);
+      p.hp = Math.min(p.maxHp, p.hp + COOKIE_EXP);
+      this.sfx('exp');
+      this.floatText(p.x, p.y - 44, '+100 经验', '#ffd9a0');
+      this.burst(ck.x, ck.y, '#ffd9a0', 8);
+      continue;
+    }
+    for (j = 0; j < this.fishes.length; j++) {
+      f = this.fishes[j];
+      if (f.hp > 0 && dist(ck, f) < 50) {
+        w.cookies.splice(i, 1);
+        this.fishEat(f, COOKIE_EXP);
+        this.burst(ck.x, ck.y, '#ffd9a0', 5);
+        break;
+      }
+    }
+  }
+  // 经验水晶：只有玩家能吃，吃掉必定升 1 级
   for (i = this.expCrystals.length - 1; i >= 0; i--) {
     var ec = this.expCrystals[i];
     if (dist(ec, p) < 62) {
@@ -948,9 +1033,18 @@ Game.prototype.updatePickups = function (dt) {
 Game.prototype.updateWorld = function (dt) {
   var w = this.world, p = this.player;
   this.iceTimer -= dt; this.barrelTimer -= dt; this.spawnTimer -= dt;
+  this.cookieTimer -= dt; this.minuteFishTimer -= dt;
   if (this.iceTimer <= 0) {
-    this.iceTimer = rnd(9, 16);
-    if (p.level > 20 && this.zone === 'sea') W.spawnIce(w, p.level);
+    this.iceTimer = MINUTE;                 // 开局起每分钟一块浮冰
+    W.spawnIce(w);
+  }
+  if (this.cookieTimer <= 0) {
+    this.cookieTimer = 12;                  // 海面持续掉饼干
+    W.spawnCookie(w);
+  }
+  if (this.minuteFishTimer <= 0) {
+    this.minuteFishTimer = MINUTE;          // 每分钟一只与玩家同级的随机鱼，落在随机位置
+    this.spawnFish(false, true);
   }
   if (this.barrelTimer <= 0) {
     this.barrelTimer = rnd(22, 36);

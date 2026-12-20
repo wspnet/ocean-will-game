@@ -89,8 +89,6 @@ function drawFish(ctx, u, isPlayer, t, hidden) {
   ctx.scale(u.facing || 1, 1);
   var winding = !isPlayer && u.windupT > 0;
   var stagger = !isPlayer && u.staggerUntil > t;
-  var guarding = isPlayer && t < u.guardUntil;
-  var biting = isPlayer && u.biteWindup > 0;
   if (winding) { ctx.translate(-s * 0.12, 0); ctx.rotate(0.06); } // 蓄力后仰
   if (stagger) ctx.rotate(Math.sin(t * 14) * 0.09);                 // 破绽晃动
   if (isPlayer) {
@@ -157,34 +155,33 @@ function drawFish(ctx, u, isPlayer, t, hidden) {
   ctx.beginPath(); ctx.arc(s * 0.55, -s * 0.16, s * 0.035, 0, 6.283); ctx.fill();
   }
 
-  // 交锋姿态：张开的嘴（玩家金 / 敌鱼红）
-  if (winding || biting) {
-    ctx.fillStyle = winding ? 'rgba(255,95,85,0.9)' : 'rgba(255,224,138,0.92)';
+  // 张嘴动画：玩家咬、敌鱼蓄力、鱼咬鱼时都能看到明确的开合与牙齿
+  if (u.mouthUntil && t < u.mouthUntil) {
+    var mo = clamp((u.mouthUntil - t) / 0.3, 0, 1);
+    var gape = s * (0.14 + mo * 0.36);
+    ctx.fillStyle = 'rgba(78,22,30,0.94)';
     ctx.beginPath();
-    ctx.moveTo(s * 0.84, -s * 0.12);
-    ctx.lineTo(s * 1.36, 0);
-    ctx.lineTo(s * 0.84, s * 0.18);
+    ctx.moveTo(s * 0.7, -gape * 0.24);
+    ctx.quadraticCurveTo(s * 1.24, -gape, s * 1.42, -gape * 0.12);
+    ctx.lineTo(s * 1.42, gape * 0.12);
+    ctx.quadraticCurveTo(s * 1.24, gape, s * 0.7, gape * 0.24);
     ctx.closePath(); ctx.fill();
-  }
-  // 敌鱼蓄力：嘴前红色扇形预警 + 收缩弧
-  if (winding) {
-    var wk = clamp(1 - u.windupT / 0.62, 0, 1);
-    var wr = s * (1.55 + wk * 0.95);
-    ctx.fillStyle = 'rgba(255,90,80,' + (0.08 + wk * 0.14) + ')';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, wr, -0.62, 0.62); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,115,95,' + (0.4 + wk * 0.5) + ')';
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, 0, wr, -0.62, 0.62); ctx.stroke();
-  }
-  // 玩家防御：身前青色护盾弧
-  if (guarding) {
-    var ga = 0.66 + Math.sin(t * 6) * 0.05;
-    ctx.strokeStyle = 'rgba(150,240,255,0.22)'; ctx.lineWidth = 13;
-    ctx.beginPath(); ctx.arc(s * 0.25, 0, s * 1.5, -ga, ga); ctx.stroke();
-    ctx.strokeStyle = 'rgba(170,245,255,0.9)'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(s * 0.25, 0, s * 1.5, -ga, ga); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(s * 0.25, 0, s * 1.66, -ga * 0.8, ga * 0.8); ctx.stroke();
+    ctx.strokeStyle = isPlayer ? 'rgba(255,226,150,0.95)' : 'rgba(255,170,155,0.9)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(s * 0.7, -gape * 0.24);
+    ctx.quadraticCurveTo(s * 1.24, -gape, s * 1.42, -gape * 0.12); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(s * 0.7, gape * 0.24);
+    ctx.quadraticCurveTo(s * 1.24, gape, s * 1.42, gape * 0.12); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    for (var ti = 0; ti < 3; ti++) {
+      var tx2 = s * (0.9 + ti * 0.17);
+      ctx.beginPath(); ctx.moveTo(tx2, -gape * 0.62);
+      ctx.lineTo(tx2 + s * 0.055, -gape * 0.62); ctx.lineTo(tx2, -gape * 0.3);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(tx2, gape * 0.62);
+      ctx.lineTo(tx2 + s * 0.055, gape * 0.62); ctx.lineTo(tx2, gape * 0.3);
+      ctx.closePath(); ctx.fill();
+    }
   }
   ctx.restore();
 
@@ -225,26 +222,104 @@ function drawFish(ctx, u, isPlayer, t, hidden) {
     ctx.fillStyle = '#ffd76a'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('破绽!', u.x, u.y - s - 36);
   }
-  if (isPlayer && t < u.guardUntil) {
-    ctx.fillStyle = '#9fe6ff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('守', u.x, u.y + s + 24);
-  }
 }
 
-// 水草：多叶片、随水流摆动
+// 水草：多叶片、双频自然摇动；高大水草摆幅更大
 function drawGrass(ctx, g, t, color, lush) {
-  var sway = Math.sin(t * 1.4 + g.phase) * 11;
-  var blades = lush ? 3 : 2;
+  var base = g.tall ? 22 : 11;
+  var sway = (Math.sin(t * 1.15 + g.phase) + Math.sin(t * 0.43 + g.phase * 1.7) * 0.45) * base;
+  var blades = g.tall ? 4 : (lush ? 3 : 2);
   ctx.strokeStyle = color;
-  ctx.lineWidth = g.thick ? 6 : 3;
+  ctx.lineWidth = g.tall ? 7 : (g.thick ? 6 : 3);
   ctx.beginPath();
   for (var b = 0; b < blades; b++) {
-    var off = (b - (blades - 1) / 2) * 7;
+    var off = (b - (blades - 1) / 2) * (g.tall ? 11 : 7);
+    var amp = sway * (0.7 + b * 0.14);
     ctx.moveTo(g.x + off * 0.4, g.y);
-    ctx.quadraticCurveTo(g.x + off + sway * 0.35, g.y - g.h * 0.6,
-      g.x + off + sway, g.y - g.h * (0.85 + b * 0.08));
+    ctx.quadraticCurveTo(g.x + off + amp * 0.35, g.y - g.h * 0.6,
+      g.x + off + amp, g.y - g.h * (0.85 + b * 0.06));
   }
   ctx.stroke();
+}
+
+// 海面掉下的饼干：暖棕圆饼 + 巧克力豆 + 柔光
+function drawCookie(ctx, ck, t) {
+  var y = ck.y + Math.sin(t * 2 + ck.bob) * 4;
+  ctx.globalAlpha = 0.16; ctx.fillStyle = '#ffd9a0';
+  ctx.beginPath(); ctx.arc(ck.x, y, 26, 0, 6.283); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#d99a55';
+  ctx.beginPath(); ctx.arc(ck.x, y, 14, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,70,30,0.6)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(ck.x, y, 14, 0, 6.283); ctx.stroke();
+  ctx.fillStyle = '#6b3c22';
+  for (var i = 0; i < 5; i++) {
+    var a = ck.bob + i * 1.257;
+    ctx.beginPath(); ctx.arc(ck.x + Math.cos(a) * 7, y + Math.sin(a) * 7, 2.2, 0, 6.283); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath(); ctx.arc(ck.x - 5, y - 6, 3, 0, 6.283); ctx.fill();
+}
+
+// 一局一个的礼物盒：咬一口得 1 基因点
+function drawGift(ctx, x, y, t) {
+  var bob = Math.sin(t * 2.2) * 5;
+  ctx.globalAlpha = 0.18; ctx.fillStyle = '#ffe08a';
+  ctx.beginPath(); ctx.arc(x, y + bob, 40, 0, 6.283); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#e2695f'; ctx.fillRect(x - 17, y - 15 + bob, 34, 32);
+  ctx.fillStyle = '#f4d06f'; ctx.fillRect(x - 20, y - 21 + bob, 40, 9);
+  ctx.fillStyle = '#ffe9a8'; ctx.fillRect(x - 4, y - 21 + bob, 8, 41);
+  ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x - 8, y - 25 + bob, 7, 0.3, 3.0); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x + 8, y - 25 + bob, 7, 0.1, 2.8); ctx.stroke();
+}
+
+// 传送门：发光椭圆环 + 旋转弧 + 中心旋涡，游到中心即传送
+function drawPortal(ctx, x, y, t, discovered, inCave) {
+  var pulse = 0.5 + Math.sin(t * 2.4 + x * 0.01) * 0.5;
+  var col = inCave ? '160,255,220' : '150,230,255';
+  ctx.globalAlpha = 0.14 + pulse * 0.1;
+  ctx.fillStyle = 'rgb(' + col + ')';
+  ctx.beginPath(); ctx.ellipse(x, y, 68, 48, 0, 0, 6.283); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(4,16,34,0.86)';
+  ctx.beginPath(); ctx.ellipse(x, y, 46, 34, 0, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = 'rgba(' + col + ',' + (0.55 + pulse * 0.4) + ')';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.ellipse(x, y, 48, 36, 0, 0, 6.283); ctx.stroke();
+  ctx.lineWidth = 2;
+  for (var i = 0; i < 3; i++) {
+    var a0 = t * 0.9 + i * 2.094;
+    ctx.beginPath(); ctx.ellipse(x, y, 48, 36, 0, a0, a0 + 1.1); ctx.stroke();
+  }
+  ctx.globalAlpha = 0.5 + pulse * 0.3;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(x, y, 5 + pulse * 3, 0, 6.283); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = discovered ? 'rgba(190,255,235,0.9)' : 'rgba(190,240,255,0.75)';
+  ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(inCave ? '↑ 出口' : '传送门', x, y - 52);
+}
+
+// 洞穴分支通道：暗色岔道 + 岩壁边缘
+function drawBranches(ctx, w, camX, viewW) {
+  var bs = w.cave.branches;
+  for (var i = 0; i < bs.length; i++) {
+    var b = bs[i];
+    if (!visible(b.x, camX, viewW, 200)) continue;
+    ctx.fillStyle = 'rgba(8,10,38,0.72)';
+    ctx.fillRect(b.x - b.w / 2, b.y, b.w, b.h);
+    ctx.strokeStyle = 'rgba(120,110,190,0.24)'; ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(b.x - b.w / 2, b.y); ctx.lineTo(b.x - b.w / 2, b.y + b.h);
+    ctx.moveTo(b.x + b.w / 2, b.y); ctx.lineTo(b.x + b.w / 2, b.y + b.h);
+    ctx.stroke();
+    ctx.globalAlpha = 0.07;
+    ctx.fillStyle = '#9fb8ff';
+    ctx.fillRect(b.x - b.w / 2 + 10, b.y + 10, b.w - 20, b.h - 20);
+    ctx.globalAlpha = 1;
+  }
 }
 
 // 水体：按深度渐变 + 近海面透光层 + 水平散射雾带
@@ -568,6 +643,9 @@ function draw(ctx, game) {
     }
   }
 
+  // 洞穴分支通道（背景层，避免盖住前景的水草与石块）
+  if (inCave) drawBranches(ctx, w, camX, viewW);
+
   // 洞穴顶部垂下的水晶
   if (inCave) {
     for (var cr = 0; cr < 26; cr++) {
@@ -608,9 +686,22 @@ function draw(ctx, game) {
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.07)';
     ctx.fillRect(rk.x - rk.w * 0.3, rk.y - rk.h * 0.8, rk.w * 0.4, 6);
-    if (!inCave && hash(ri) > 0.5) {
-      ctx.fillStyle = 'rgba(80,170,120,0.28)';
-      ctx.beginPath(); ctx.ellipse(rk.x - rk.w * 0.15, rk.y - rk.h * 0.5, rk.w * 0.16, rk.h * 0.16, 0, 0, 6.283); ctx.fill();
+    // 每块石头顶上都长青苔：条带 + 几撮苔斑
+    if (!inCave) {
+      ctx.fillStyle = 'rgba(86,178,120,0.42)';
+      ctx.beginPath();
+      ctx.moveTo(rk.x - rk.w * 0.35, rk.y - rk.h);
+      ctx.quadraticCurveTo(rk.x, rk.y - rk.h - 12, rk.x + rk.w * 0.3, rk.y - rk.h * 0.92);
+      ctx.lineTo(rk.x + rk.w * 0.3, rk.y - rk.h * 0.78);
+      ctx.quadraticCurveTo(rk.x, rk.y - rk.h * 0.86, rk.x - rk.w * 0.35, rk.y - rk.h * 0.82);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(120,205,140,0.3)';
+      for (var mo = 0; mo < 3; mo++) {
+        ctx.beginPath();
+        ctx.ellipse(rk.x - rk.w * 0.28 + mo * rk.w * 0.24, rk.y - rk.h * (0.86 + (mo % 2) * 0.06),
+          rk.w * 0.09, rk.h * 0.07, 0, 0, 6.283);
+        ctx.fill();
+      }
     }
   }
 
@@ -619,7 +710,8 @@ function draw(ctx, game) {
   for (var gi = 0; gi < grass.length; gi++) {
     var g = grass[gi];
     if (!visible(g.x, camX, viewW, 60)) continue;
-    drawGrass(ctx, g, t, inCave ? 'rgba(130,200,255,0.5)' : 'rgba(78,190,140,0.65)', false);
+    drawGrass(ctx, g, t, inCave ? (g.tall ? 'rgba(150,235,255,0.62)' : 'rgba(130,200,255,0.5)')
+      : 'rgba(78,190,140,0.65)', false);
   }
   if (!inCave) {
     for (var zi = 0; zi < w.grassZones.length; zi++) {
@@ -634,31 +726,22 @@ function draw(ctx, game) {
     }
   }
 
-  // 三个洞口：浓密水草遮蔽，贴地游动才看得见
+  // 三处传送门：游到中心即传送，无需按键
   if (!inCave) {
     for (var ei = 0; ei < w.cave.entrances.length; ei++) {
       var e = w.cave.entrances[ei];
-      if (!visible(e.x, camX, viewW)) continue;
-      ctx.fillStyle = '#020a14';
-      ctx.beginPath(); ctx.ellipse(e.x, e.y + 10, e.w * 0.5, e.h * 0.5, 0, 0, 6.283); ctx.fill();
-      if (e.discovered) {
-        ctx.strokeStyle = 'rgba(160,255,220,0.7)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(e.x, e.y + 10, e.w * 0.5, e.h * 0.5, 0, 0, 6.283); ctx.stroke();
-      }
-      for (var ej = 0; ej < 7; ej++) {
-        drawGrass(ctx, { x: e.x - 45 + ej * 15, y: e.y + 14, h: 45 + (ej % 3) * 16,
-          phase: ej, thick: true }, t, 'rgba(50,180,120,0.9)', true);
+      if (!visible(e.x, camX, viewW, 120)) continue;
+      drawPortal(ctx, e.x, e.y + 10, t, e.discovered, false);
+      for (var ej = 0; ej < 5; ej++) {
+        drawGrass(ctx, { x: e.x - 60 + ej * 30, y: e.y + 16, h: 42 + (ej % 3) * 16,
+          phase: ej, thick: true, tall: ej === 2 }, t, 'rgba(50,180,120,0.85)', true);
       }
     }
   } else {
     for (var ox = 0; ox < w.cave.entrances.length; ox++) {
       var o = w.cave.entrances[ox];
-      if (!visible(o.caveX, camX, viewW)) continue;
-      ctx.fillStyle = 'rgba(140,255,220,0.14)';
-      ctx.fillRect(o.caveX - 60, W.BOUNDS.caveTop, 120, 160);
-      ctx.fillStyle = '#a8ffe0';
-      ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('↑ 出口', o.caveX, W.BOUNDS.caveTop + 30);
+      if (!visible(o.caveX, camX, viewW, 150)) continue;
+      drawPortal(ctx, o.caveX, W.BOUNDS.caveTop + 26, t, true, true);
     }
   }
 
@@ -703,7 +786,7 @@ function draw(ctx, game) {
     }
   }
 
-  // 浮冰（等级 > 20 刷新，size 决定咬几口）
+  // 浮冰（开局起每分钟刷新，size 决定咬几口：3 / 5 / 10）
   if (!inCave) {
     for (var ii = 0; ii < w.ices.length; ii++) {
       var ice = w.ices[ii];
@@ -748,18 +831,39 @@ function draw(ctx, game) {
   drawSurface(ctx, v, w);
   drawParticles(ctx, v);
 
-  // 掉落物
+  // 海面掉下的饼干，以及一局一个的礼物盒
+  if (!inCave) {
+    for (var cki = 0; cki < w.cookies.length; cki++) {
+      if (visible(w.cookies[cki].x, camX, viewW, 80)) drawCookie(ctx, w.cookies[cki], t);
+    }
+    if (game.gift && !game.giftDone) {
+      var giftY = W.waveY(w, game.gift.x, t) - 14;
+      if (visible(game.gift.x, camX, viewW, 100)) drawGift(ctx, game.gift.x, giftY, t);
+    }
+  }
+
+  // 掉落肉块：红色鱼肉 + 白色条纹，大小由这条鱼的等级决定
   for (var mi = 0; mi < game.meats.length; mi++) {
     var m = game.meats[mi];
     if (!visible(m.x, camX, viewW)) continue;
+    var ms = m.size || 12;
     ctx.globalAlpha = 0.14;
     ctx.fillStyle = m.color;
-    ctx.beginPath(); ctx.arc(m.x, m.y, 16, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(m.x, m.y, ms * 1.7, 0, 6.283); ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.fillStyle = m.color;
-    ctx.beginPath(); ctx.arc(m.x, m.y, 9, 0, 6.283); ctx.fill();
+    ctx.fillStyle = m.color || '#e8504a';
+    ctx.beginPath(); ctx.ellipse(m.x, m.y, ms, ms * 0.72, 0.3, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = Math.max(1.5, ms * 0.16);
+    for (var st = -1; st <= 1; st++) {
+      ctx.beginPath();
+      ctx.moveTo(m.x - ms * 0.75, m.y + st * ms * 0.34);
+      ctx.quadraticCurveTo(m.x, m.y + st * ms * 0.34 - ms * 0.16,
+        m.x + ms * 0.75, m.y + st * ms * 0.34);
+      ctx.stroke();
+    }
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    ctx.beginPath(); ctx.arc(m.x - 2, m.y - 2, 3, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(m.x - ms * 0.3, m.y - ms * 0.3, ms * 0.16, 0, 6.283); ctx.fill();
   }
   for (var ec = 0; ec < game.expCrystals.length; ec++) {
     var e2 = game.expCrystals[ec];
@@ -831,12 +935,6 @@ function draw(ctx, game) {
       ctx.fillStyle = fx.color;
       ctx.beginPath(); ctx.arc(fx.x + fx.vx * (fx.max - fx.t), fx.y + fx.vy * (fx.max - fx.t), 3, 0, 6.283); ctx.fill();
       ctx.globalAlpha = 1;
-    } else if (fx.type === 'bite' || fx.type === 'enemyBite') {
-      ctx.strokeStyle = fx.type === 'bite' ? 'rgba(255,224,138,0.9)' : 'rgba(255,120,120,0.8)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(fx.x, fx.y, 46, fx.dir > 0 ? -0.9 : 2.24, fx.dir > 0 ? 0.9 : 4.04);
-      ctx.stroke();
     } else if (fx.type === 'clash') {
       // 咬合冲击：扩散白环 + 放射水花 + 中心闪光
       var k = 1 - fx.t / fx.max;
@@ -860,15 +958,6 @@ function draw(ctx, game) {
       ctx.strokeStyle = 'rgba(255,110,90,' + (0.25 + tk * 0.5) + ')';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(fx.x, fx.y, 70 * (1 - tk) + 18, 0, 6.283); ctx.stroke();
-    } else if (fx.type === 'biteTell') {
-      ctx.strokeStyle = 'rgba(255,224,138,0.9)'; ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(fx.x - fx.dir * 18, fx.y, 26, fx.dir > 0 ? -0.8 : 2.34, fx.dir > 0 ? 0.8 : 3.94);
-      ctx.stroke();
-    } else if (fx.type === 'guardRing') {
-      var gk = 1 - fx.t / fx.max;
-      ctx.strokeStyle = 'rgba(150,240,255,' + (0.7 * (1 - gk)) + ')'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(fx.x, fx.y, 30 + gk * 60, 0, 6.283); ctx.stroke();
     } else if (fx.type === 'beam') {
       ctx.fillStyle = 'rgba(120,220,255,0.55)';
       ctx.fillRect(fx.dir > 0 ? fx.x : fx.x - fx.len, fx.y - 26, fx.len, 52);
