@@ -5,6 +5,30 @@ var W = require('./world.js');
 
 var TILE = 1200; // 装饰层按世界宽度平铺，保证任意视野都有足够密度
 
+// 角色立绘（miniprogram/assets/fish/*.png，PNG-8 透明小图）
+// 由小程序 canvas.createImage() 预加载；未加载/不支持时自动回退到程序化鱼体
+var SPRITE_IDS = ['F01','F02','F03','F04','F05','F06','F07','F08','F09','F10','F11','F12','F13','F14','A06','A07'];
+var IMAGES = {};
+var preloading = false;
+function hasSprite(id) { return SPRITE_IDS.indexOf(id) >= 0; }
+function spritePath(id) { return '/assets/fish/' + id + '.png'; }
+function getImage(id) { return id ? IMAGES[id] : null; }
+function setImages(map) { IMAGES = map || {}; }
+function preload(canvas, done) {
+  if (preloading || !canvas || typeof canvas.createImage !== 'function') { if (done) done(0); return; }
+  preloading = true;
+  var left = SPRITE_IDS.length;
+  function finish() { left--; if (left <= 0 && done) done(Object.keys(IMAGES).length); }
+  for (var i = 0; i < SPRITE_IDS.length; i++) {
+    (function (id) {
+      var img = canvas.createImage();
+      img.onload = function () { IMAGES[id] = img; finish(); };
+      img.onerror = function () { finish(); };
+      img.src = spritePath(id);
+    })(SPRITE_IDS[i]);
+  }
+}
+
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 function visible(x, camX, viewW, pad) { pad = pad || 160; return x > camX - pad && x < camX + viewW + pad; }
 function hash(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
@@ -49,7 +73,7 @@ function deco() {
 // 鱼：背深腹亮 + 尾鳍摆动 + 鳞光 + 胸鳍，玩家带柔光
 function drawFish(ctx, u, isPlayer, t, hidden) {
   var s = clamp(18 + (u.level || 0) * 0.06, 20, 40) * (u.tier === 'titan' ? 1.9 : 1);
-  var col = u.def.color || '#8fd8ff';
+  var col = (u.def && u.def.color) || (u.fish && u.fish.color) || '#8fd8ff';
   ctx.save();
   ctx.translate(u.x, u.y);
   ctx.scale(u.facing || 1, 1);
@@ -68,6 +92,19 @@ function drawFish(ctx, u, isPlayer, t, hidden) {
   }
   ctx.globalAlpha = hidden ? 0.45 : 1;
 
+  var id = u.def && u.def.id ? u.def.id : (u.fish && u.fish.id);
+  var img = getImage(id);
+  if (img && img.width && img.height) {
+    // 立绘：按最长边归一，保证不同体型的鱼视觉大小一致
+    var k = s * 2.65 / Math.max(img.width, img.height);
+    var iw = img.width * k, ih = img.height * k;
+    ctx.rotate(Math.sin(t * 5 + u.x * 0.012) * 0.045); // 轻微摆尾感
+    ctx.globalAlpha = hidden ? 0.1 : 0.09;
+    ctx.fillStyle = toneA(col, 1.25, 1);
+    ctx.beginPath(); ctx.ellipse(0, 0, iw * 0.62, ih * 0.62, 0, 0, 6.283); ctx.fill();
+    ctx.globalAlpha = hidden ? 0.45 : 1;
+    ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+  } else {
   var flick = Math.sin(t * 9 + u.x * 0.02) * s * 0.2;
   // 尾鳍（两片，随游动摆动）
   ctx.fillStyle = toneA(col, 0.95, 0.9);
@@ -108,6 +145,7 @@ function drawFish(ctx, u, isPlayer, t, hidden) {
   ctx.beginPath(); ctx.arc(s * 0.57, -s * 0.13, s * 0.085, 0, 6.283); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
   ctx.beginPath(); ctx.arc(s * 0.55, -s * 0.16, s * 0.035, 0, 6.283); ctx.fill();
+  }
 
   // 交锋姿态：张开的嘴（玩家金 / 敌鱼红）
   if (winding || biting) {
@@ -814,4 +852,5 @@ function draw(ctx, game) {
   ctx.fillRect(camX, camY, viewW, viewH);
 }
 
-module.exports = { draw: draw };
+module.exports = { draw: draw, preload: preload, setImages: setImages,
+  hasSprite: hasSprite, spritePath: spritePath, spriteIds: SPRITE_IDS };

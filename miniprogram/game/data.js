@@ -51,7 +51,9 @@ var APEX = [
   { id: 'A02', name: '邓氏鱼', atk: 153, hp: 745, def: 23, color: '#ff9d5c', tier: 'apex' },
   { id: 'A03', name: '沧龙', atk: 157, hp: 845, def: 3, color: '#ff5fa2', tier: 'apex' },
   { id: 'A04', name: '板足鲎', atk: 123, hp: 687, def: 18, color: '#ff8ad0', tier: 'apex' },
-  { id: 'A05', name: '史前齿鲸', atk: 140, hp: 900, def: 23, color: '#ff7a4d', tier: 'apex' }
+  { id: 'A05', name: '史前齿鲸', atk: 140, hp: 900, def: 23, color: '#ff7a4d', tier: 'apex' },
+  { id: 'A06', name: '蓝鳍金枪鱼', atk: 150, hp: 720, def: 8, color: '#7fb8ff', tier: 'apex' },
+  { id: 'A07', name: '海蛇', atk: 145, hp: 760, def: 12, color: '#c9e8ff', tier: 'apex' }
 ];
 
 // 泰坦：遗迹文件揭示的面板数值，仅超级体验卡可用

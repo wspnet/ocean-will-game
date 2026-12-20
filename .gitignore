@@ -9,6 +9,10 @@ miniprogram/project.private.config.json
 .workbuddy/
 *.genie
 
+# Python 素材脚本缓存
+__pycache__/
+*.pyc
+
 # 系统 / 编辑器
 .DS_Store
 Thumbs.db

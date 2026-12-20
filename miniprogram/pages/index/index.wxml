@@ -6,6 +6,7 @@
     <view class="menu-head">
       <text class="game-title">海的意志</text>
       <text class="game-sub">深海吞噬 · 人机成长局</text>
+      <image class="menu-fish" wx:if="{{selectedFishImg}}" src="{{selectedFishImg}}" mode="aspectFit"></image>
     </view>
     <view class="menu-card">
       <view class="menu-row">
@@ -110,6 +111,8 @@
       <scroll-view scroll-y class="panel-body" wx:if="{{panel === 'fish'}}">
         <view class="panel-summary">普通鱼类每累计击杀 100 只解锁一种 · 已解锁 {{saveView.unlocked.length}}/14</view>
         <view class="list-item" wx:for="{{fishList}}" wx:key="id">
+          <image class="fish-thumb" wx:if="{{item.img}}" src="{{item.img}}" mode="aspectFit"></image>
+          <view class="fish-thumb fish-thumb-empty" wx:else></view>
           <view class="item-main">
             <text class="item-name">{{item.name}} <text class="price">{{item.stateText}}</text></text>
             <text class="item-desc">攻 {{item.atk}} 血 {{item.hp}} 防 {{item.def}} · {{item.skillName}}（{{item.skillKindText}}）</text>

@@ -2,6 +2,7 @@ var D = require('../../game/data.js');
 var S = require('../../game/save.js');
 var E = require('../../game/engine.js');
 var A = require('../../game/audio.js');
+var R = require('../../game/render.js');
 
 var PANEL_TITLES = {
   stats: '属性面板', shop: '深海商店', fish: '鱼类图鉴 / 选择',
@@ -30,7 +31,7 @@ Page({
     screen: 'menu',
     panel: '',
     panelTitle: '',
-    selectedFishId: 'F01',
+    selectedFishId: 'F01', selectedFishImg: '',
     selectedFishName: '新月鱼',
     selectedFishSkill: '夜影无踪（被动）· 夜晚速度 ×2',
     saveView: { gene: 0, gem: 0, totalKills: 0, unlocked: ['F01'], relics: [], best: { level: 0 } },
@@ -84,6 +85,7 @@ Page({
     this.screenH = r.height;
     this.dpr = dpr;
     this.canvasReady = true;
+    R.preload(canvas); // 预加载 16 张角色立绘（PNG-8，总约 107KB）
     if (this.game) {
       this.game.canvas = canvas;
       this.game.ctx = this.ctx;
@@ -131,6 +133,7 @@ Page({
       var unlocked = s.unlocked.indexOf(f.id) >= 0;
       var cardOk = f.tier === 'apex' ? s.cards.apex > 0 : (f.tier === 'titan' ? s.cards.titan > 0 : false);
       return { id: f.id, name: f.name, atk: f.atk, hp: f.hp, def: f.def,
+        img: R.hasSprite(f.id) ? R.spritePath(f.id) : '',
         skillName: f.skill ? f.skill.name : '—',
         skillKindText: f.skill && f.skill.kind === 'active' ? '主动 · 20s' : '被动',
         skillDesc: f.skill ? f.skill.desc : '泰坦级',
@@ -143,6 +146,7 @@ Page({
         unlocked: s.unlocked, relics: s.relics, best: s.best },
       statList: statList, shopList: shopList, fishList: fishList,
       selectedFishName: sel.name,
+      selectedFishImg: R.hasSprite(sel.id) ? R.spritePath(sel.id) : '',
       selectedFishSkill: sel.skill ? sel.skill.name + '（' + (sel.skill.kind === 'active' ? '主动' : '被动') + '）· ' + sel.skill.desc : ''
     });
   },
