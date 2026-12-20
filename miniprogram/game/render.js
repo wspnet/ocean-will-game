@@ -10,6 +10,12 @@ var TILE = 1200; // 装饰层按世界宽度平铺，保证任意视野都有足
 var SPRITE_IDS = ['F01','F02','F03','F04','F05','F06','F07','F08','F09','F10','F11','F12','F13','F14','A06','A07'];
 var IMAGES = {};
 var preloading = false;
+// 远景氛围底图：768x432 的极小 JPEG（约 21KB），由参考图扩展生成后压缩。
+// 运行时「原图 + 水平镜像」组成无缝周期，等于免费获得 2 倍宽度。
+var BG_PATH = '/assets/bg/sea.jpg';
+var BG = null;
+function setBackdrop(img) { BG = img || null; }
+function backdropPath() { return BG_PATH; }
 function hasSprite(id) { return SPRITE_IDS.indexOf(id) >= 0; }
 function spritePath(id) { return '/assets/fish/' + id + '.png'; }
 function getImage(id) { return id ? IMAGES[id] : null; }
@@ -17,7 +23,7 @@ function setImages(map) { IMAGES = map || {}; }
 function preload(canvas, done) {
   if (preloading || !canvas || typeof canvas.createImage !== 'function') { if (done) done(0); return; }
   preloading = true;
-  var left = SPRITE_IDS.length;
+  var left = SPRITE_IDS.length + 1;
   function finish() { left--; if (left <= 0 && done) done(Object.keys(IMAGES).length); }
   for (var i = 0; i < SPRITE_IDS.length; i++) {
     (function (id) {
@@ -27,6 +33,10 @@ function preload(canvas, done) {
       img.src = spritePath(id);
     })(SPRITE_IDS[i]);
   }
+  var bg = canvas.createImage();
+  bg.onload = function () { BG = bg; finish(); };
+  bg.onerror = function () { finish(); };
+  bg.src = BG_PATH;
 }
 
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -243,24 +253,49 @@ function drawWater(ctx, v) {
   if (v.inCave) { g.addColorStop(0, '#0a0e2b'); g.addColorStop(0.5, '#111842'); g.addColorStop(1, '#1b1c46'); }
   else if (v.night) { g.addColorStop(0, '#062a48'); g.addColorStop(0.35, '#052038'); g.addColorStop(1, '#010a18'); }
   else {
-    g.addColorStop(0, '#1b86ae'); g.addColorStop(0.18, '#12668f');
-    g.addColorStop(0.5, '#0a3f68'); g.addColorStop(0.8, '#06263f'); g.addColorStop(1, '#031527');
+    // 清透浅海：顶部亮青、向下渐深，与远景底图的光柱/沙地同色系
+    g.addColorStop(0, '#48b4dd'); g.addColorStop(0.22, '#2b92c8');
+    g.addColorStop(0.55, '#176da9'); g.addColorStop(0.82, '#0e5288'); g.addColorStop(1, '#0a3f6e');
   }
   ctx.fillStyle = g;
   ctx.fillRect(v.camX, v.camY, v.viewW, v.viewH);
 
   if (!v.inCave && v.camY < W.BOUNDS.surface + 220) {
     var sg = ctx.createLinearGradient(0, W.BOUNDS.surface - 160, 0, W.BOUNDS.surface + 220);
-    sg.addColorStop(0, v.night ? 'rgba(40,110,160,0.06)' : 'rgba(120,225,255,0.16)');
-    sg.addColorStop(1, 'rgba(120,225,255,0)');
+    sg.addColorStop(0, v.night ? 'rgba(40,110,160,0.06)' : 'rgba(190,245,255,0.2)');
+    sg.addColorStop(1, 'rgba(190,245,255,0)');
     ctx.fillStyle = sg;
     ctx.fillRect(v.camX, W.BOUNDS.surface - 160, v.viewW, 380);
   }
-  ctx.fillStyle = v.night ? 'rgba(90,160,200,0.025)' : 'rgba(150,225,245,0.032)';
+  ctx.fillStyle = v.night ? 'rgba(90,160,200,0.025)' : 'rgba(210,245,255,0.028)';
   for (var i = 0; i < 3; i++) {
     var y = v.camY + v.viewH * (0.28 + i * 0.26) + Math.sin(v.t * 0.15 + i) * 12;
     ctx.fillRect(v.camX, y, v.viewW, 26 + 14 * i);
   }
+}
+
+// 远景氛围底图：屏幕空间绘制，不随镜头上下移动（避免露出边界）；
+// 水平方向以 camX 的 0.045 倍慢速视差 + 镜像周期平铺，接缝天然连续。
+// 图未加载 / 洞穴内时自动回退到纯程序化水体，不黑屏。
+function drawBackdrop(ctx, v, s2) {
+  if (!BG || !BG.width || v.inCave) return;
+  var bw = v.viewW;
+  var period = bw * 2;
+  var shift = ((v.camX * 0.045) % period + period) % period;
+  ctx.globalAlpha = v.night ? 0.3 : 0.86;
+  ctx.setTransform(s2, 0, 0, s2, 0, 0);
+  for (var k = 0; k <= 1; k++) {
+    var base = k * period - shift;
+    if (base > bw) continue;              // 该周期完全落在屏幕外，跳过
+    ctx.drawImage(BG, base, 0, bw, v.viewH);
+    ctx.save();
+    ctx.translate(base + period, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(BG, 0, 0, bw, v.viewH);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  ctx.setTransform(s2, 0, 0, s2, -v.camX * s2, -v.camY * s2);
 }
 
 // 视差远景：多层丘陵剪影 + 模糊水草，营造景深
@@ -269,9 +304,9 @@ function drawFar(ctx, v) {
   var layers = v.inCave
     ? [{ c: 'rgba(18,20,58,0.6)', p: 0.35, amp: 70, off: -100 },
        { c: 'rgba(26,26,70,0.65)', p: 0.55, amp: 44, off: -52 }]
-    : [{ c: 'rgba(4,38,60,0.5)', p: 0.35, amp: 90, off: -130 },
-       { c: 'rgba(5,50,72,0.55)', p: 0.55, amp: 55, off: -70 },
-       { c: 'rgba(6,62,82,0.45)', p: 0.72, amp: 30, off: -30 }];
+    : [{ c: 'rgba(16,86,130,0.22)', p: 0.35, amp: 90, off: -130 },
+       { c: 'rgba(12,96,140,0.24)', p: 0.55, amp: 55, off: -70 },
+       { c: 'rgba(10,110,150,0.2)', p: 0.72, amp: 30, off: -30 }];
   for (var L = 0; L < layers.length; L++) {
     var la = layers[L];
     ctx.fillStyle = la.c;
@@ -293,7 +328,7 @@ function drawFar(ctx, v) {
     var idx = k + baseIdx;
     var h = 70 + hash(idx + 13) * 90;
     ctx.strokeStyle = v.inCave ? 'rgba(26,30,72,0.5)' :
-      (v.night ? 'rgba(3,26,44,0.5)' : 'rgba(6,64,78,0.4)');
+      (v.night ? 'rgba(3,26,44,0.5)' : 'rgba(20,110,140,0.22)');
     ctx.lineWidth = 6 + hash(idx + 7) * 5;
     ctx.beginPath();
     ctx.moveTo(sx, floorY + 20);
@@ -320,8 +355,9 @@ function drawShafts(ctx, v) {
     }
     return;
   }
-  var intensity = v.night ? 0.022 : 0.055;
-  var spacing = 500;
+  // 底图已自带密集静态光柱，这里只做轻微摆动的动态补充，避免过曝
+  var intensity = v.night ? 0.022 : 0.032;
+  var spacing = 620;
   var start = Math.floor((v.camX - 200) / spacing);
   var end = Math.floor((v.camX + v.viewW + 300) / spacing);
   ctx.fillStyle = v.night ? '#8fc8ff' : '#caf2ff';
@@ -352,12 +388,12 @@ function drawSeabed(ctx, v) {
     var g = ctx.createLinearGradient(0, floorY - 10, 0, floorY + 140);
     if (v.inCave) { g.addColorStop(0, '#39335f'); g.addColorStop(1, '#1c1a3e'); }
     else if (v.night) { g.addColorStop(0, '#12313d'); g.addColorStop(1, '#071b28'); }
-    else { g.addColorStop(0, '#2a5b5a'); g.addColorStop(0.25, '#1d4750'); g.addColorStop(1, '#0c2836'); }
+    else { g.addColorStop(0, '#e4ddc2'); g.addColorStop(0.25, '#c4d0c4'); g.addColorStop(1, '#7fa8ad'); }
     ctx.fillStyle = g;
     ctx.fillRect(v.camX, floorY, v.viewW, v.viewH + 120);
 
     ctx.fillStyle = v.inCave ? 'rgba(120,110,190,0.1)' :
-      (v.night ? 'rgba(80,140,150,0.06)' : 'rgba(120,200,180,0.09)');
+      (v.night ? 'rgba(80,140,150,0.06)' : 'rgba(255,255,255,0.16)');
     ctx.beginPath();
     ctx.moveTo(v.camX - 10, floorY + 30);
     for (var px = v.camX - 10; px <= v.camX + v.viewW + 20; px += 28) {
@@ -374,7 +410,7 @@ function drawSeabed(ctx, v) {
         var cx = ti * TILE + ((c.x + v.t * c.speed * 6) % TILE);
         if (!visible(cx, v.camX, v.viewW, 100)) continue;
         ctx.globalAlpha = c.a * (v.night ? 0.3 : 1) * (v.inCave ? 0.7 : 1);
-        ctx.fillStyle = v.inCave ? '#b9a8ff' : '#a9f2ff';
+        ctx.fillStyle = v.inCave ? '#b9a8ff' : (v.night ? '#a9f2ff' : '#ffffff');
         ctx.beginPath();
         ctx.ellipse(cx, floorY + 16 + hash(k) * 22, c.w, 5 + hash(k + 5) * 5, 0, 0, 6.283);
         ctx.fill();
@@ -384,7 +420,8 @@ function drawSeabed(ctx, v) {
     for (var sd = 0; sd < 40; sd++) {
       var sx = Math.floor((v.camX + sd * 33) / 33) * 33;
       var sy = floorY + 12 + hash(sd + Math.floor(v.camX / 33)) * 58;
-      ctx.fillStyle = v.inCave ? 'rgba(190,175,255,0.18)' : 'rgba(190,225,205,0.16)';
+      ctx.fillStyle = v.inCave ? 'rgba(190,175,255,0.18)' :
+        (v.night ? 'rgba(190,225,205,0.16)' : 'rgba(60,110,120,0.22)');
       ctx.fillRect(sx, sy, 3 + hash(sd) * 5, 2);
     }
   }
@@ -501,6 +538,7 @@ function draw(ctx, game) {
   var v = { camX: camX, camY: camY, viewW: viewW, viewH: viewH, t: t, night: night, inCave: inCave, w: w };
 
   drawWater(ctx, v);
+  drawBackdrop(ctx, v, s2);
   drawFar(ctx, v);
   drawShafts(ctx, v);
   drawSeabed(ctx, v);
@@ -841,16 +879,17 @@ function draw(ctx, game) {
 
   // 昼夜暗色罩 + 边缘暗角（水下纵深）
   if (night && !inCave) {
-    ctx.fillStyle = 'rgba(2,8,26,0.22)';
+    ctx.fillStyle = 'rgba(2,8,26,0.34)';
     ctx.fillRect(camX, camY, viewW, viewH);
   }
   var mx2 = camX + viewW / 2, my2 = camY + viewH / 2;
-  var vg = ctx.createRadialGradient(mx2, my2, viewH * 0.28, mx2, my2, viewW * 0.68);
+  var vg = ctx.createRadialGradient(mx2, my2, viewH * 0.34, mx2, my2, viewW * 0.68);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, inCave ? 'rgba(2,3,16,0.55)' : 'rgba(1,10,26,0.45)');
+  vg.addColorStop(1, inCave ? 'rgba(2,3,16,0.55)' : (night ? 'rgba(1,10,26,0.45)' : 'rgba(4,26,48,0.26)'));
   ctx.fillStyle = vg;
   ctx.fillRect(camX, camY, viewW, viewH);
 }
 
 module.exports = { draw: draw, preload: preload, setImages: setImages,
-  hasSprite: hasSprite, spritePath: spritePath, spriteIds: SPRITE_IDS };
+  hasSprite: hasSprite, spritePath: spritePath, spriteIds: SPRITE_IDS,
+  setBackdrop: setBackdrop, backdropPath: backdropPath };

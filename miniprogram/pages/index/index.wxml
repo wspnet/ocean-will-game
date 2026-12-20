@@ -3,6 +3,8 @@
 
   <!-- 主菜单 -->
   <view class="menu-layer" wx:if="{{screen === 'menu'}}">
+    <image class="menu-bg" src="/assets/bg/sea.jpg" mode="aspectFill"></image>
+    <view class="menu-veil"></view>
     <view class="menu-head">
       <text class="game-title">海的意志</text>
       <text class="game-sub">深海吞噬 · 人机成长局</text>

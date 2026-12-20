@@ -9,6 +9,9 @@ miniprogram/project.private.config.json
 .workbuddy/
 *.genie
 
+# AI 生成原图与构建预览中间产物（不入库，也不在小程序包内）
+tools/gen/
+
 # Python 素材脚本缓存
 __pycache__/
 *.pyc
